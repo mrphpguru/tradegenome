@@ -59,7 +59,7 @@ def trades(folder: Path | None = None) -> dict[tuple[int, int, str], dict]:
             continue
         mk = ir_eval.MARKET.get(raw, raw)
         for t in sorted((t for t in rec.get("trades") or [] if t.get("conf_ms")), key=lambda t: t["conf_ms"])[-NEWEST:]:
-            out[(int(vid), int(t["conf_ms"]), mk)] = {"raw": raw, "end_ms": t.get("exit_ms") or t["conf_ms"], "at_ms": None, "legs": None}
+            out[(int(vid), int(t["conf_ms"]), mk)] = {"raw": raw, "end_ms": t.get("exit_ms") or t["conf_ms"], "at_ms": None, "legs": None, "rec": t}
         for t in rec.get("open") or []:
             if t.get("conf_ms"):
                 seen = [[lg.get(k) for k in ("n", "again", "qty", "stopped", "exit_ms")] if lg.get("stopped") else [lg.get("n"), lg.get("again")] for lg in t.get("legs") or []]
@@ -83,13 +83,14 @@ def due(t: dict, was: dict | None, looked: float, now: float) -> bool:
     return t["at_ms"] != was["at_ms"] and now - was["at"] >= max(WATCHED_S if now - looked < LOOK_S else EVERY_S, SHARE * was["cost"])
 
 
-def make(vid: int, conf_ms: int, market: str, raw: str, row: dict | None, tell=None) -> dict:
-    """One trade's Story, by the builder's own calculation, with the page's plain start words (strategy:stages)."""
+def make(vid: int, conf_ms: int, market: str, raw: str, row: dict | None, tell=None, rec: dict | None = None) -> dict:
+    """One trade's Story, by the builder's own calculation, with the page's plain start words (strategy:stages); a closed
+    trade with the record's own fills and result (rec)."""
     from bots.tradegenome_sentinel.marks import volume
     from bots.tradegenome_sentinel.publiclab import builder
     try:
         e = irpaper.export(row["ir_file"]) if row and row.get("ir_file") else None
-        return (tell or builder.story)(vid, conf_ms, raw, words=(row or {}).get("words") or None, **({"load": lambda _: e} if e else {}))
+        return (tell or builder.story)(vid, conf_ms, raw, words=(row or {}).get("words") or None, **({"load": lambda _: e} if e else {}), **({"record": rec} if rec else {}))
     except Exception as x:  # noqa: BLE001 - the screen says why, the job goes on
         return {"ok": False, "why": f"{type(x).__name__}: {x}"[:300]}
     finally:
@@ -111,7 +112,7 @@ class Stories:
 
     def one(self, k: tuple, t: dict, row: dict | None, now: float) -> None:
         clock = time.perf_counter()
-        body = make(k[0], k[1], k[2], t["raw"], row, self.tell)
+        body = make(k[0], k[1], k[2], t["raw"], row, self.tell, t.get("rec"))
         cost, at = time.perf_counter() - clock, self.pfx + key(*k)
         if body.get("ok"):
             self.r.set(at, json.dumps(body, separators=(",", ":"), default=str), ex=KEEP_S)

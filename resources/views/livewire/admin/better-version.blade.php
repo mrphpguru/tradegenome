@@ -47,7 +47,7 @@
         [$p[2], 'Small steps around the best', 'It looks at the neighbours, to find the safe zone.'],
     ];
 @endphp
-<div class="tg-find" @if ($phase === 'run') wire:poll.2s @endif>
+<div class="tg-find" data-unit="{{ $unit }}" @if ($phase === 'run') wire:poll.2s @endif>
     @vite(['resources/js/strategy-search.js', 'resources/js/test-wait.js'])
     <a href="{{ route('system.lab-requests', ['draft' => $draft->id]) }}" wire:navigate class="tg-find-back">← {{ $draft->ir['name'] ?? 'Strategy' }}, version {{ $n }}</a>
     @if ($second)
@@ -234,8 +234,8 @@
                     @else An exam seen once is no longer an exam, and the hidden days are used or too few. So version {{ $next }} trades on paper for 20 new trading days, about a month, before you trust it.@endif</p>
                 <div data-exam="{{ json_encode(['learn' => $r['learn'], 'exam' => $r['exam']['series'] ?? [], 'base' => 'version '.$n, 'win' => 'version '.$next, 'from' => $dates['learn'], 'to' => $examined ? $dates['exam'] : null]) }}" wire:ignore></div>
                 @php $months = array_merge(array_map(fn ($m) => [...$m, false], $r['months']), array_map(fn ($m) => [...$m, true], $r['exam']['months'] ?? [])); @endphp
-                <div class="tg-find-months" style="grid-template-columns: repeat({{ count($months) }}, minmax(0, 1fr))">@foreach ($months as [$m, $v, $d, $x])<div @class(['x' => $x])><span>{{ \Carbon\CarbonImmutable::parse($m.'-01')->format('M') }}</span><b class="{{ $tone($v) }}">{{ ($v > 0 ? '+' : ($v < 0 ? '−' : '')).number_format(abs($v) / 1000, 1) }}</b></div>@endforeach</div>
-                <p class="s">Version {{ $next }} by month, in ₹ thousand. Next it must prove itself on paper, before any real money.</p>
+                <div class="tg-find-months" style="grid-template-columns: repeat({{ count($months) }}, minmax(0, 1fr))">@foreach ($months as [$m, $v, $d, $x])<div @class(['x' => $x])><span>{{ \Carbon\CarbonImmutable::parse($m.'-01')->format('M') }}</span><b class="{{ $tone($v) }}">{{ ($v > 0 ? '+' : ($v < 0 ? '−' : '')).($unit === '₹' ? number_format(abs($v) / 1000, 1) : number_format(abs($v), $unit === 'R' ? 1 : 0)) }}</b></div>@endforeach</div>
+                <p class="s">Version {{ $next }} by month, {{ $unit === '₹' ? 'in ₹ thousand' : 'in '.$unit }}. Next it must prove itself on paper, before any real money.</p>
             </section>
         @endif
     @endif

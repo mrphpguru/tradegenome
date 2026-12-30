@@ -90,3 +90,20 @@ def test_an_open_trade_keeps_its_open_leg_open_and_says_where_every_leg_stands(m
     now = steps["Now: the trade is still open"]
     assert now.startswith("Open: the 25,650 call, sold at ₹98.60, now ₹23.00, stop ₹98.60") and "Closed: the 25,650 put at ₹245.90, −₹2,776." in now
     assert out["steps"][-1]["ms"] == path[-1]["ms"] and out["to_ms"] is None
+
+
+def test_a_closed_paper_trade_is_told_with_the_records_own_fills():
+    """Owner 30 Dec 2026: the Story said +₹1,918, Sentinel's record +₹1,908 (the call's close read seconds apart)."""
+    from bots.tradegenome_sentinel.strategies import legs_play
+    p = {"opened": True, "exit_ms": 2_000, "gross_inr": 4_000.0, "charges_inr": 100.0, "net_inr": 3_900.0, "exit_kind": "time",
+         "legs": [{"n": 1, "entry": 98.6, "exit": 24.25, "exit_ms": 2_000}, {"n": 2, "entry": 203.2, "exit": 245.9, "exit_ms": 1_000, "stopped": "leg_stop",
+                                                                              "parts": [{"ms": 1_000, "px": 245.9, "qty": 65, "why": "leg_stop", "fill": "ask"}]}]}
+    rec = {"conf_ms": 5, "exit_ms": 2_060, "net_inr": 1_908.02, "charges_inr": 139.48, "position_exit": "time",
+           "legs": [{"n": 1, "entry": 98.6, "exit": 24.4, "exit_ms": 1_990}, {"n": 2, "entry": 203.2, "exit": 245.9, "exit_ms": 1_000, "stopped": "leg_stop",
+                                                                             "parts": [{"ms": 1_000, "px": 245.9, "qty": 65, "why": "leg_stop", "fill": "ask"}]}]}
+    got = legs_play.adopt(p, rec)
+    assert (got["net_inr"], got["charges_inr"], got["gross_inr"], got["exit_ms"]) == (1_908.02, 139.48, 2_047.5, 2_060)
+    assert (got["legs"][0]["exit"], got["legs"][0]["exit_ms"]) == (24.4, 1_990) and got["legs"][1]["parts"][0]["px"] == 245.9
+    assert legs_play.adopt(p, {**rec, "net_inr": None}) is p, "an open record changes nothing"
+    other = {**rec, "legs": [{**rec["legs"][0], "entry": 99.0}, rec["legs"][1]]}
+    assert legs_play.adopt(p, other) is p, "another trade's record changes nothing"

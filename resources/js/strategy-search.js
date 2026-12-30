@@ -7,7 +7,9 @@
 
 const NS = 'http://www.w3.org/2000/svg';
 const EYE = 'M-25 0Q0 -24 25 0Q0 24 -25 0Z';
-const inr = (v, sign = true) => (v < 0 ? '−' : v > 0 && sign ? '+' : '') + '₹' + Math.abs(Math.round(v)).toLocaleString('en-IN');
+// the page's money: ₹, $ (a USDT perpetual) or R (a chart rule without a wallet), as the server's RuleDraftList::money
+const unit = () => (document.querySelector('[data-unit]') || {}).dataset?.unit || '₹';
+const inr = (v, sign = true) => { const u = unit(), s = v < 0 ? '−' : v > 0 && sign ? '+' : ''; return u === 'R' ? `${s}${Math.abs(v).toFixed(1)} R` : s + u + Math.abs(Math.round(v)).toLocaleString('en-IN'); };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const read = (el, k) => { try { return JSON.parse(el.dataset[k]); } catch { return null; } };
@@ -25,7 +27,7 @@ function mountMap(root) {
         const falls = all.map((a) => a[0]), nets = all.map((a) => a[1]);
         const f1 = Math.max(1, ...falls) * 1.04, f0 = Math.min(...(falls.length ? falls : [0]), f1 * 0.75) * 0.72;
         let hi = Math.max(0, ...nets), lo = Math.min(0, ...nets);
-        const room = Math.max(1000, hi - lo) * (S.phase === 'before' ? 0.35 : 0.1);
+        const room = Math.max(unit() === '₹' ? 1000 : 10, hi - lo) * (S.phase === 'before' ? 0.35 : 0.1);
         hi += room; lo -= room * 0.4;
         const x = (f) => 14 + (1 - (f - f0) / (f1 - f0)) * (W - 56), y = (p) => 26 + ((hi - p) / (hi - lo)) * (H - 56), R = W > 560 ? 4.5 : 3.2;
         spot = (t) => [x(t.f), y(t.n)];
@@ -39,7 +41,7 @@ function mountMap(root) {
             return `<circle class="ver" cx="${a}" cy="${b}" r="${R + 1.5}"/><text class="v" x="${a > W - 40 ? a - 9 : a + 9}" y="${at}" ${a > W - 40 ? 'text-anchor="end"' : ''}>v${v.n}</text>`;
         }).join('');
         box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Map of ${tests.length} tests: higher earns more, further right has a smaller worst fall">
-            ${zone}<line class="ax" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><text x="10" y="${y(0) - 6}">₹0 profit</text><text x="10" y="17">↑ earns more</text><text x="${W - 10}" y="${H - 9}" text-anchor="end">falls less →</text>
+            ${zone}<line class="ax" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><text x="10" y="${y(0) - 6}">${unit() === 'R' ? '0 R' : unit() + '0'} profit</text><text x="10" y="17">↑ earns more</text><text x="${W - 10}" y="${H - 9}" text-anchor="end">falls less →</text>
             <g>${tests.map((t) => `<circle class="dot" cx="${x(t.f).toFixed(1)}" cy="${y(t.n).toFixed(1)}" r="${R}"/>`).join('')}</g>${versions}<g data-over></g></svg>`;
         paint();
     };

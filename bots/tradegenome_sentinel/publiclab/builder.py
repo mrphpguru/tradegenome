@@ -178,8 +178,9 @@ STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an option
 
 
 def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None,
-          words: dict | None = None, front=None) -> dict:
-    """One trade of a saved rule version, told as the Story view tells it, with its candles (the lab trade page's shape)."""
+          words: dict | None = None, front=None, record: dict | None = None) -> dict:
+    """One trade of a saved rule version, told as the Story view tells it, with its candles (the lab trade page's shape).
+    record: Sentinel's paper record of this trade, once closed: its own fills and result are told (legs_play.adopt)."""
     from bots.tradegenome_sentinel.strategies import bench, ir_eval
     now_ms = now_ms or int(time.time() * 1000)
     try:
@@ -202,10 +203,13 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
     if (ir.get("position") or {}).get("instrument") == "options":
         from bots.tradegenome_sentinel.options import position
 
+        from bots.tradegenome_sentinel.strategies import legs_play
+
         def price(x, ir=ir):
             ch = position.chain_for(ir)
             try:
-                return position.thin(position.run(ir.get("position") or {}, x, ch, path=True))
+                return legs_play.adopt(position.thin(position.run(ir.get("position") or {}, x, ch, path=True)),
+                                       record if record and int(record.get("conf_ms") or 0) == int(x.get("conf_ms") or -1) else None)
             finally:
                 ch.conn.close()
 

@@ -262,6 +262,29 @@ def _steps(ir: dict, pos: dict, p: dict, legs: list[dict], starts: list[dict], l
     return out
 
 
+def adopt(p: dict, rec: dict | None) -> dict:
+    """A closed paper trade is told with the record's own fills (owner 30 Dec 2026: the Story said +₹1,918, the record
+    +₹1,908, the call's close read a few seconds apart): each leg's closes and the result come from the record Sentinel
+    keeps; the prices between stay the stored ones. A record of another trade, or an open one, changes nothing."""
+    if not rec or rec.get("net_inr") is None or not p.get("opened") or rec.get("conf_ms") != p.get("conf_ms", rec.get("conf_ms")):
+        return p
+    by = {(lg["n"], lg.get("again") or 0): lg for lg in rec.get("legs") or []}
+    legs = []
+    for lg in p["legs"]:
+        r = by.get((lg["n"], lg.get("again") or 0))
+        if r is None or r.get("exit_ms") is None or r.get("entry") != lg.get("entry"):
+            return p  # not the same trade leg for leg: keep the calculation whole
+        x = {**lg, "exit": r["exit"], "exit_ms": r["exit_ms"]}
+        if r.get("parts"):
+            x["parts"], x["stopped"] = [{k: q[k] for k in ("ms", "px", "qty", "why")} for q in r["parts"]], r.get("stopped")
+        else:
+            x.pop("parts", None)
+        legs.append(x)
+    charges = float(rec.get("charges_inr") or 0.0)
+    return {**p, "legs": legs, "net_inr": rec["net_inr"], "charges_inr": charges, "gross_inr": round(rec["net_inr"] + charges, 2),
+            "exit_ms": rec.get("exit_ms") or p.get("exit_ms"), "exit_kind": rec.get("position_exit") or p.get("exit_kind")}
+
+
 def build(ir: dict, p: dict, t_in: int, starts: list[dict], index: str) -> dict | None:
     """The story's `play` block, or None when the position never opened or no stored price was kept for it."""
     path = p.get("path") or []
