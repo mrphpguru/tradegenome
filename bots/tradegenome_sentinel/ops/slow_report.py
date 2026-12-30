@@ -7,8 +7,8 @@ failed and is not already known:
      the machine did), and that is what the message says;
   3. else the commits between are halved until the one that broke it is found.
 The message starts with the live charts: their own self-check (/api/live/status, every market with a chart), and says
-whether the breaking commit is live. A known failure is never repeated; one message when it passes again, and one more if a
-live chart's self-check turns bad while tests are failing. It never changes code: a wrong automatic fix could hide a real
+whether the breaking commit is live. A known failure is not told in full again: each later night brings a short reminder with
+its age until it passes (owner 30 Dec 2026: "we might miss it prob remain"), then one message that it is fixed. It never changes code: a wrong automatic fix could hide a real
 chart error. State: storage/bot-sentinel/logs/slow_tests_state.json (`open` = what still fails, since when, which commit).
 """
 from __future__ import annotations
@@ -191,14 +191,24 @@ def message(new: dict[str, dict], fixed: list[str], still: int, c: dict, chart_n
     if still:
         lines += ["", f"{still} older failure{'s' if still > 1 else ''} still open (told before)."]
     if new:
-        lines += ["", "No repeat of this message; the next one comes when it is fixed. To fix it: tell Claude."]
+        lines += ["", "To fix it: tell Claude. A short reminder comes every day until it is fixed."]
+    return "\n".join(lines)
+
+
+def reminder(open_: dict[str, dict], c: dict, now: datetime) -> str:
+    """The short daily line while something still fails: how many, for how long, which commit."""
+    days = max((now - datetime.fromisoformat(x["since"])).days if x.get("since") else 0 for x in open_.values())
+    by = sorted({x["sha"][:8] for x in open_.values() if x.get("sha")})
+    n = len(open_)
+    lines = [f"⏰ Still not fixed: {n} nightly test{'s' if n > 1 else ''}, {'since last night' if days < 1 else f'day {days + 1}'}"
+             + (f" (broken by {', '.join(by)})" if by else ""), *_names(list(open_)), chart_line(c), "To fix it: tell Claude."]
     return "\n".join(lines)
 
 
 # ---- one night ----------------------------------------------------------------------------------------------------------
 
 def night(state: dict, rc: int, out: str, sha: str, good_in_log: str | None, cause, c: dict, about, now: datetime) -> tuple[dict, str | None]:
-    """The new state and the message (None = nothing new). `cause(good, bad, ids)` = find_cause."""
+    """The new state and the message (None = nothing new and nothing open). `cause(good, bad, ids)` = find_cause."""
     open_ = {k: dict(v) for k, v in (state.get("open") or {}).items()}
     flaky = dict(state.get("flaky") or {})
     ids = failed_ids(out)
@@ -226,6 +236,8 @@ def night(state: dict, rc: int, out: str, sha: str, good_in_log: str | None, cau
     open_ |= {i: {**x, "since": now.isoformat(timespec="seconds"), "seen_at": sha} for i, x in new.items() if x["kind"] != "flaky"}
     chart_news = bool(c["bad"]) and not state.get("charts_bad")
     text = message(new, fixed, still, c, chart_news and bool(open_), about)
+    if text is None and open_:
+        text = reminder(open_, c, now)
     return {"last_sha": sha if whole else state.get("last_sha") or good_in_log, "open": open_, "flaky": flaky,
             "charts_bad": bool(c["bad"]) and bool(open_), "at": now.isoformat(timespec="seconds")}, text
 

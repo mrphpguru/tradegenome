@@ -3,7 +3,7 @@ small git history with real pytest runs, a known failure is told once, and the l
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -63,13 +63,15 @@ def test_a_test_that_passes_on_the_second_try_and_a_search_out_of_time(repo):
     assert sr.find_cause(runner(tree, -1), shas[0], shas[5], ["test_a.py::test_old"]) == {"test_a.py::test_old": {"kind": "unknown"}}
 
 
-def test_a_failure_is_told_once_and_again_when_fixed():
+def test_a_failure_is_told_in_full_once_then_reminded_every_day_until_fixed():
     cause = lambda good, bad, ids: {i: {"kind": "commit", "sha": "4b1bf660aa"} for i in ids}  # noqa: E731
     st, text = sr.night({}, 1, out_of(T + "test_x"), "bad1", "good0", cause, FINE, about, NOW)
     assert text.startswith("🟢 Live charts are fine: all 2") and "1 new failure\n• test x\nBroken by 4b1bf660: Speed" in text
     assert "not live yet" in text and st["open"][T + "test_x"]["sha"] == "4b1bf660aa"
-    st, text = sr.night(st, 1, out_of(T + "test_x"), "bad2", None, cause, FINE, about, NOW)
-    assert text is None
+    st, text = sr.night(st, 1, out_of(T + "test_x"), "bad2", None, cause, FINE, about, NOW + timedelta(days=1))
+    assert text.startswith("⏰ Still not fixed: 1 nightly test, day 2 (broken by 4b1bf660)\n• test x\n🟢") and "Speed" not in text
+    st, text = sr.night(st, 1, out_of(T + "test_x"), "bad2", None, cause, FINE, about, NOW + timedelta(days=6))
+    assert "day 7" in text
     st, text = sr.night(st, 1, out_of(T + "test_x", T + "test_y"), "bad3", None, cause, FINE, about, NOW)
     assert "• test y" in text and "• test x" not in text and "1 older failure still open" in text
     st, text = sr.night(st, 0, "81 passed\n", "good4", None, cause, FINE, about, NOW)
@@ -100,8 +102,8 @@ def test_a_run_cut_short_is_told_once_and_fixes_nothing():
     cause = lambda good, bad, ids: {}  # noqa: E731
     old = {"last_sha": "g", "open": {T + "test_x": {"kind": "unknown"}}}
     st, text = sr.night(old, 137, "...", "s", None, cause, FINE, about, NOW)
-    assert "(the test run itself)" in text and "fixed" not in text.split("No repeat")[0] and st["last_sha"] == "g" and len(st["open"]) == 2
-    assert sr.night(st, 137, "...", "s", None, cause, FINE, about, NOW)[1] is None
+    assert "(the test run itself)" in text and "✅" not in text and st["last_sha"] == "g" and len(st["open"]) == 2
+    assert sr.night(st, 137, "...", "s", None, cause, FINE, about, NOW)[1].startswith("⏰ Still not fixed: 2")
 
 
 def test_the_live_charts_own_check_is_read_and_a_difference_leads_the_message():
@@ -115,4 +117,5 @@ def test_the_live_charts_own_check_is_read_and_a_difference_leads_the_message():
     assert "could not read nifty, gas" in sr.chart_line({**c, "bad": {}})
     still = {"last_sha": "g", "open": {T + "test_x": {"kind": "unknown"}}}
     st, text = sr.night(still, 1, out_of(T + "test_x"), "s", None, None, c, about, NOW)
-    assert text.startswith("🔴") and sr.night(st, 1, out_of(T + "test_x"), "s", None, None, c, about, NOW)[1] is None
+    assert text.startswith("🔴")
+    assert "🔴 Check the live charts" in sr.night(st, 1, out_of(T + "test_x"), "s", None, None, c, about, NOW)[1]

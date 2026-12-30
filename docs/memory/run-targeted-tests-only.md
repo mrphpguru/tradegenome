@@ -26,5 +26,5 @@ Run only the targeted test file(s) covering what changed. Do not run the full su
   Jan, ~460k minutes) pushed the T40 into swap (3.6 GB swapped, 30 % disk wait, the process stuck in disk sleep) —
   stopped after 12 min. Measure live costs from the viewers' own `/api/live/build` timings; profile offline on a
   short window (e.g. from 1 Aug, ~180k minutes, done in seconds). Watch `free -m` / `vmstat` and stop at any swap-in.
-- 30 Dec 2026: a failed night is told once, with the commit that broke it (`ops/slow_report.py`). Three tests had failed every night from
+- 30 Dec 2026: a failed night is told with the commit that broke it, then a short reminder every day until it passes (`ops/slow_report.py`; owner: "we might miss it prob remain"). Three tests had failed every night from
   9-10 Dec to 30 Dec and nobody acted: when a change makes a slow test fail, run that test with `--slow` and fix it the same day.
