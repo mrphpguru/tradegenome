@@ -18,3 +18,5 @@ quiet spell up to 1.4 s (Account, Today); the rest of a phone's wait is probably
 keeps the three equal. LIVE 31 Dec 2026 (`26185c80`). A change to it needs `npm run build` for Laravel and only a pull for Sentinel; no restart.
 Lesson: Livewire 3.8 with `navigate.show_progress_bar` false does not start at all ("Alpine is not defined"), so its bar is hidden in `app.css`.
 A browser test without the T40's `tg_test` password: a private `mysqld --datadir=<scratch>` on its own port, then the same journey script.
+**Look (31 Dec, 12:15 and 12:17 IST):** he disliked the outlined small eye ("Eye does not look good") and the see-through blurred background ("look very bad"), and
+wants "some thing new some thing diff". Never use a blurred copy of the page as a background. Mockup 139 holds three new looks; he picks.

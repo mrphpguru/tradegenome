@@ -8,7 +8,7 @@ project grows we have to meet the industry standard: proper rules must be define
   this system.
 - Where they disagree with it, this doc wins.
 
-**Mockups:** [113](AiBot/TradeGenomeSentinel/mockups/113_admin_shell_mockup.html) menu and frame of every logged-in page (built) · [91](AiBot/TradeGenomeSentinel/mockups/91_phone_chart_sheet_mockup.html) phone chart sheet (built) · [138](AiBot/TradeGenomeSentinel/mockups/138_loader/index.html) the one loader (built). Owner's words: [mockup list](AiBot/TradeGenomeSentinel/mockups/README.md).
+**Mockups:** [113](AiBot/TradeGenomeSentinel/mockups/113_admin_shell_mockup.html) menu and frame of every logged-in page (built) · [91](AiBot/TradeGenomeSentinel/mockups/91_phone_chart_sheet_mockup.html) phone chart sheet (built) · [138](AiBot/TradeGenomeSentinel/mockups/138_loader/index.html) the one loader (built, look to be replaced) · [139](AiBot/TradeGenomeSentinel/mockups/139_loader_new/index.html) its three new looks (he picks). Owner's words: [mockup list](AiBot/TradeGenomeSentinel/mockups/README.md).
 
 ## 1 · Scope
 
