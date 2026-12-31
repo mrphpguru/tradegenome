@@ -309,6 +309,13 @@ const Legs = (() => {
   }
   function closeList() { if (u.pop) u.pop.hidden = true; }
 
+  // a trade finished today: its own candles in view, not the newest ones (31 Dec: closed at 10:46, the chart stood at 15:00)
+  function atTrade(P) {
+    const D = S.drawn || [], a = D.findIndex((d) => (d.t + sec()) * 1000 > P.start_ms), z = D.findIndex((d) => (d.t + sec()) * 1000 > P.end_ms);
+    if (a < 0) return;
+    const e = z < 0 ? D.length - 1 : z, n = Math.max(15, e - a + 5), mid = (a + e) / 2;
+    chart.timeScale().setVisibleLogicalRange({ from: mid - n / 2, to: mid + n / 2 });
+  }
   // a phone in Trading: a trade that began today on small candles opens on 5M, once, so his own later pick stays; leaving it gives his size back
   function size_(c, P) {
     const day_ = now_() && c && c.s && c.s.tf !== "1H" && c.s.tf !== "4H" && c.s.tf !== "1D" && day(P.start_ms) === day(now());
@@ -332,7 +339,7 @@ const Legs = (() => {
     u.cur = c; u.P = P;
     const rowsOn = !!P && !u.off;
     if (rowsOn !== document.body.classList.contains("haslegs")) { document.body.classList.toggle("haslegs", rowsOn); renderCoach(); }  // the paper card moves to the side panel, back when the rows go
-    const act = `${now_()}|${c && c.id}`; if (act !== u.act) { u.act = act; document.body.classList.toggle("acting", now_()); layoutVolume(); render(); size_(c, P); if (now_()) setTimeout(() => { if (now_()) $("navlatest").click(); }, 120); }
+    const act = `${now_()}|${c && c.id}`; if (act !== u.act) { u.act = act; document.body.classList.toggle("acting", now_()); layoutVolume(); render(); size_(c, P); if (now_()) setTimeout(() => { if (now_()) { $("navlatest").click(); if (u.P && u.P.end_ms != null) atTrade(u.P); } }, 120); }
     if (now_() && S.drawn) { const r = chart.timeScale().getVisibleLogicalRange(); document.body.classList.toggle("behind", !!r && r.to < S.drawn.length - 1); }  // ≫ shows only when the newest candle is out of view
     if (idle()) {
       u.sig = "idle"; drawIdle(); over(null);
