@@ -8,7 +8,7 @@ project grows we have to meet the industry standard: proper rules must be define
   this system.
 - Where they disagree with it, this doc wins.
 
-**Mockups:** [113](AiBot/TradeGenomeSentinel/mockups/113_admin_shell_mockup.html) menu and frame of every logged-in page (built) · [91](AiBot/TradeGenomeSentinel/mockups/91_phone_chart_sheet_mockup.html) phone chart sheet (built) · [138](AiBot/TradeGenomeSentinel/mockups/138_loader/index.html) the one loader (built, look to be replaced) · [139](AiBot/TradeGenomeSentinel/mockups/139_loader_new/index.html) its four new looks (he picks). Owner's words: [mockup list](AiBot/TradeGenomeSentinel/mockups/README.md).
+**Mockups:** [113](AiBot/TradeGenomeSentinel/mockups/113_admin_shell_mockup.html) menu and frame of every logged-in page (built) · [91](AiBot/TradeGenomeSentinel/mockups/91_phone_chart_sheet_mockup.html) phone chart sheet (built) · [138](AiBot/TradeGenomeSentinel/mockups/138_loader/index.html) the first loader (replaced) · [139](AiBot/TradeGenomeSentinel/mockups/139_loader_new/index.html) the one loader (built: look 3). Owner's words: [mockup list](AiBot/TradeGenomeSentinel/mockups/README.md).
 
 ## 1 · Scope
 
@@ -73,10 +73,11 @@ never different CSS rules.
 - **Sentinel:** one `tg-components.css`, plus small JS modules where behaviour is needed.
 - **Laravel:** a Blade component for each piece, under `resources/views/components/tg/`, using the same class names
   and tokens.
-- **One loader (31 Dec 2026, mockup 138):** `home/static/tgloader.js`, for Sentinel (through `applinks.js`) and Laravel (`app.js`,
-  `lab.js`) alike. It shows itself: a veil when another page opens (after 200 ms), a card for an action inside the page (after 300 ms), a
-  strip on a chart (only a day, a story or the strategies). Only what follows a tap counts, never a poll. A page never draws its own
-  spinner; a long job with real progress keeps `<x-tg.wait>`; `data-no-loader` keeps an element out. Reduced motion shows the still logo.
+- **One loader (31 Dec 2026, mockup 139 look 3):** `home/static/tgloader.js`, for Sentinel (through `applinks.js`) and Laravel (`app.js`,
+  `lab.js`) alike: market ticks become the logo, then a strand of DNA, over the whole screen on an opaque ground. **The same for every tap**
+  (owner: "Every where on click loader must be same"): another page after 200 ms, an action inside the page after 300 ms, on a chart a day, a
+  story or the strategies. Only what follows a tap counts, never a poll or typing in a field. A page never draws its own spinner; a long job
+  with real progress keeps `<x-tg.wait>`; `data-no-loader` keeps an element out. Reduced motion shows the still logo.
 - **Every component** documents its states: default, hover, focus, active, disabled, loading, empty, error.
 
 ## 5 · Layout (S2)

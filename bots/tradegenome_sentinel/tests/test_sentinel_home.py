@@ -175,11 +175,9 @@ def test_the_one_loader_is_on_every_page_and_draws_the_logo_of_the_launch_screen
     assert 'home("/tgloader.js")' in appmap.js()
     for page in ("app.js", "lab.js"):
         assert "home/static/tgloader.js" in (root / "resources" / "js" / page).read_text(encoding="utf-8")
-    assert not re.findall(r"#[0-9a-fA-F]{6}\b|rgba?\(", loader)  # the page's own tokens only
+    assert not re.findall(r"#[0-9a-fA-F]{6}\b|rgba?\(\d", loader)  # the page's own tokens only
     lids = re.findall(r"M(?:193|318) 192Q[^\"'Z]+Z", loader)[:2]
     candles = re.search(r"\[\[205, .*?\]\]", loader).group()
     for other in (home.STATIC / "tgshell.js", root / "resources" / "js" / "test-wait.js"):
         text = other.read_text(encoding="utf-8")
         assert all(d in text for d in lids) and candles in text, other.name
-    eye = re.search(r'"(M4 46 [^"]+Z)"', loader).group(1)  # the travelling eye is Sentinel's own mark (the rail's logo)
-    assert eye in (home.STATIC / "tgshell.js").read_text(encoding="utf-8")

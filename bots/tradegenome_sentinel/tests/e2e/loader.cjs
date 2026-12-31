@@ -1,4 +1,4 @@
-// The one loader (mockup 138, home/static/tgloader.js) on the running Sentinel pages, light and dark, phone, tablet both ways, laptop. Read-only.
+// The one loader (mockup 139, home/static/tgloader.js) on the running Sentinel pages, light and dark, phone, tablet both ways, laptop. Read-only.
 //   node bots/tradegenome_sentinel/tests/e2e/loader.cjs --host https://<the app> [--out DIR] [--work]
 //        --work   take tgloader.js from this checkout (a change before its deploy)
 "use strict";
@@ -54,9 +54,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     check(polls === "", `${at} the chart's own refreshes show nothing`);
     slow = /\/api\/(live\/)?day$/;
     await pg.evaluate(() => { document.body.click(); fetch(`/api/day?date=${S.day.date}`); });
-    check(await shows("strip"), `${at} a day on the chart: the strip`);
+    check(await shows("act"), `${at} a day on the chart: the same loader`);
     await pg.waitForTimeout(500);
-    check(await pg.evaluate(() => { const r = document.querySelector("tg-loader").shadowRoot.querySelector(".box").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height < 60; }), `${at} the strip is thin and not cut`);
+    check(await pg.evaluate(() => { const l = document.querySelector("tg-loader"), r = l.shadowRoot.querySelector(".name").getBoundingClientRect(); return l.clientWidth === innerWidth && l.clientHeight === innerHeight && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), `${at} it covers the screen and is not cut`);
     await shot("chart");
     check(await quiet(), `${at} gone with the day`);
     check(!errs.length, `${at} no page errors ${errs[0] || ""}`);

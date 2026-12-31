@@ -1,4 +1,4 @@
-// The one loader (mockup 138, tgloader.js) on MySQL, pressed as the owner presses: a slow page, a quick page, a filter, a refresh by itself, the back button.
+// The one loader (mockup 139, tgloader.js) on MySQL, pressed as the owner presses: a slow page, a quick page, a filter, a refresh by itself, the back button.
 //   TG_E2E_JOURNEY=loader TG_E2E_DB=tg_test … tests/e2e/save_and_backtest.sh     (TG_E2E_SHOTS=<dir> keeps pictures)
 import { chromium } from "playwright-core";
 import { existsSync } from "node:fs";
@@ -20,7 +20,7 @@ for (const theme of ["light", "dark"]) for (const [w, h] of sizes) {
   const kind = () => page.evaluate(() => document.querySelector("tg-loader")?.dataset.on || "").catch(() => "");
   const gone = () => page.waitForFunction(() => !document.querySelector("tg-loader")?.dataset.on).then(() => true, () => false);
   const shot = async (n) => { if (shots) await page.screenshot({ path: `${shots}/loader-${n}-${w}-${theme}.png` }).catch(() => {}); };
-  const inside = () => page.evaluate(() => { const b = document.querySelector("tg-loader").shadowRoot.querySelector(".box").getBoundingClientRect(); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; });
+  const inside = () => page.evaluate(() => { const l = document.querySelector("tg-loader"), b = l.shadowRoot.querySelector(".name").getBoundingClientRect(), all = l.getBoundingClientRect(); return all.width === innerWidth && all.height === innerHeight && b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; });
 
   await page.goto(`${base}/login`);
   await page.fill("input[type=email]", "e2e@x.test");
@@ -28,7 +28,7 @@ for (const theme of ["light", "dark"]) for (const [w, h] of sizes) {
   lag = 1500;
   await page.click("button[type=submit]");
   await page.waitForFunction(() => document.querySelector("tg-loader")?.dataset.on, null, { timeout: 1400 }).catch(() => {});
-  check(["card", "page"].includes(await kind()), `${at} signing in shows it`);
+  check(["act", "page"].includes(await kind()), `${at} signing in shows it`);
   await page.waitForURL(/admin/, { waitUntil: "load" });
   lag = 0;
   await page.goto(`${base}/admin/system/lab-requests`);
@@ -63,11 +63,11 @@ for (const theme of ["light", "dark"]) for (const [w, h] of sizes) {
   lag = 1200;
   await page.evaluate(() => { const c = document.querySelector("[wire\\:click]:not([disabled])"); c.id = "act"; c.click(); });
   await page.waitForTimeout(700);
-  check(await kind() === "card" && await inside(), `${at} a button inside the page: the card, nothing cut`);
-  check(await page.evaluate(() => getComputedStyle(document.querySelector("tg-loader")).pointerEvents) === "none", `${at} the page stays usable under it`);
-  await shot("card");
+  check(await kind() === "act" && await inside(), `${at} a button inside the page: the same whole screen, nothing cut`);
+  await shot("button");
   check(await gone(), `${at} gone with the answer`);
 
+  await page.locator("h1").first().click(); // a tap on nothing, just as the page refreshes itself
   await page.evaluate(() => Livewire.all()[0].$wire.$refresh());
   await page.waitForTimeout(700);
   check(await kind() === "", `${at} a refresh by itself shows nothing`);
@@ -77,6 +77,11 @@ for (const theme of ["light", "dark"]) for (const [w, h] of sizes) {
   let seen = "";
   for (let i = 0; i < 8; i++) { await page.waitForTimeout(80); seen += await kind(); }
   check(seen === "", `${at} a quick answer shows nothing`);
+  lag = 1200;
+  await page.locator('input[type=search], input[placeholder="Search"]').locator("visible=true").first().fill("x");
+  await page.waitForTimeout(1000);
+  check(await kind() === "", `${at} typing in a field shows nothing`);
+  await page.waitForTimeout(900);
   check(!errs.length, `${at} no page errors ${errs[0] || ""}`);
   await ctx.close();
 }

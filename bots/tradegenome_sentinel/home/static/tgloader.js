@@ -1,85 +1,111 @@
-// The one loader of TradeGenome and Sentinel (owner 31 Dec 2026, mockup 138, docs/DESIGN_SYSTEM.md §4): the logo's eye with
-// "tradeGenome" under it, shown by itself on every tap that has to wait. Laravel pages get it from resources/js/app.js and
-// lab.js, Sentinel pages from applinks.js. No page calls it and no page draws its own.
-//   another page opens         a veil over the whole screen; a second tap cannot cancel the first
-//   an action inside the page  a small card, the page stays usable under it
-//   on a chart                 the same as a small strip at the top, only for a day, a story or the strategies (never the polls)
-// A quick answer shows nothing. A timer's own refresh shows nothing: only what follows a tap counts. Long jobs with real
-// progress keep <x-tg.wait>. data-no-loader on an element keeps its taps out. TGLoader.show("page" | "card") / hide() for tests.
+// The one loader of TradeGenome and Sentinel (owner 31 Dec 2026: "Use Ticks become the logo. Every where on click loader must be same",
+// mockup 139 look 3, docs/DESIGN_SYSTEM.md §4): market ticks fly together into the logo, open into a strand of DNA and come back, over the
+// whole screen on its own ground, shown by itself on every tap that has to wait. Laravel pages get it from resources/js/app.js and lab.js,
+// Sentinel pages from applinks.js. No page calls it and no page draws its own.
+// It looks the same for another page, a button, a filter and a day or a story on a chart. A quick answer shows nothing, and so does a
+// timer's own refresh: only what follows a tap counts. Long jobs with real progress keep <x-tg.wait>. data-no-loader on an element keeps
+// its taps out. TGLoader.show() / hide() for tests.
 (() => {
   if (typeof window === "undefined" || window.TGLoader || window !== window.top) return;
-  const WAIT = { page: 200, card: 300 }, SLOW = 8000, TAP = 250; // ms: before it shows, before it says so, from a tap to its request
-  // The logo, the shapes of tgshell.js MARK (centre 255,256); test_sentinel_home.py keeps the copies equal
+  const WAIT = { page: 200, act: 300 }, SLOW = 8000, TAP = 250; // ms: before it shows, before it says so, from a tap to its request
+  // The logo, the shapes of tgshell.js MARK (centre 255,256; 310 wide); test_sentinel_home.py keeps the copies equal
   const LIDS = ["M193 192Q140 215 110 256Q140 297 193 320Q150 256 193 192Z", "M318 192Q370 215 400 256Q370 297 318 320Q361 256 318 192Z"];
   const CANDLES = [[205, 262, 287, 249, 297], [229, 248, 280, 235, 290], [253, 252, 274, 242, 283], [277, 222, 256, 207, 269], [301, 205, 236, 193, 248]];
-  // In the place of the logo's dot: the Sentinel eye (tgshell.js LOGO, owner 31 Dec). It goes round the big eye, looking at it, and comes home to (380,155)
-  const SENTINEL = ["M4 46 Q46 2 88 46 Q46 90 4 46 Z", 13], RX = 200, RY = 129.3, HOME = Math.atan2(-101 / RY, 125 / RX);
-  const path = (name, x, y) => `@keyframes ${name} { ${Array.from({ length: 49 }, (_, i) => {
-    const p = Math.min(1, Math.max(0, (i / 48 - 0.06) / 0.74)), a = HOME + 2 * Math.PI * (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
-    return `${(i / 0.48).toFixed(2)}% { transform: translate(${x(a, p).toFixed(1)}px, ${y(a, p).toFixed(1)}px); }`;
-  }).join(" ")} }`;
-  const ROUND = path("orbit", (a) => 255 + RX * Math.cos(a), (a) => 256 + RY * Math.sin(a)) + path("look", (a, p) => -11 * Math.cos(a) * Math.sin(Math.PI * p), (a, p) => -6 * Math.sin(a) * Math.sin(Math.PI * p));
-  const wave = (s) => { let d = ""; for (let x = 60; x <= 650; x += 6) d += `${d ? "L" : "M"}${x} ${(256 + s * 46 * Math.sin((x - 205) * Math.PI / 96)).toFixed(1)}`; return d; };
-  const MARK = `<svg viewBox="6 96 498 312" aria-hidden="true"><defs>
-    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="400" y2="0"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>
-    <clipPath id="c"><path d="M193 192Q255 160 318 192Q361 256 318 320Q255 352 193 320Q150 256 193 192Z"/></clipPath></defs>
-    <ellipse class="track" cx="255" cy="256" rx="${RX}" ry="${RY}"/>
-    <g class="eye"><g clip-path="url(#c)"><g class="dna"><path d="${wave(1)}"/><path d="${wave(-1)}"/></g></g>
-    <g fill="url(#g)">${LIDS.map((d) => `<path d="${d}"/>`).join("")}</g>
-    ${CANDLES.map(([x, b, e, w1, w2], i) => `<g class="k" style="--i:${i}"><rect x="${x - 6}" y="${b}" width="12" height="${e - b}"/><rect x="${x - 1.5}" y="${w1}" width="3" height="${w2 - w1}"/></g>`).join("")}</g>
-    ${[3, 2, 1, 0].map((i) => `<g class="dot" style="--i:${i}"><g transform="scale(${0.94 - i * 0.16}) translate(-46 -46)"><path d="${SENTINEL[0]}"/><circle class="look" cx="46" cy="46" r="${SENTINEL[1]}"/></g></g>`).join("")}</svg>`;
-  const CSS = `:host { all: initial; --bg_: var(--tg-bg, var(--bg, Canvas)); --s1_: var(--tg-s1, var(--s1, Canvas)); --ink_: var(--tg-ink, var(--ink, CanvasText));
-      --ink3_: var(--tg-ink-3, var(--ink-3, GrayText)); --rule_: var(--tg-rule-2, var(--rule-2, GrayText)); --go_: var(--tg-go, var(--go, LinkText)); --accent_: var(--tg-accent, var(--accent, LinkText));
-      --under_: var(--bg_); --t: 2.6s; position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; visibility: hidden; opacity: 0; pointer-events: none;
-      transition: opacity .2s ease, visibility 0s .2s; font-family: var(--tg-ui, var(--ui, system-ui, sans-serif)); }
-    :host([data-on]) { visibility: visible; opacity: 1; transition: opacity .24s ease; }
-    :host([data-on=page]) { pointer-events: auto; cursor: progress; background: color-mix(in srgb, var(--bg_) 80%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
-    .box { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; }
-    svg { display: block; width: min(66vw, 46vh, 19rem); height: auto; overflow: visible; }
-    .name { font-size: clamp(1.5rem, min(7vw, 7vh), 2.5rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; color: var(--ink_); margin-top: .25rem; white-space: nowrap; }
-    .name b { font-weight: 600; color: transparent; background: linear-gradient(90deg, var(--go_), var(--accent_), var(--go_)) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; animation: sheen var(--t) linear infinite; }
-    .slow { min-height: 1.5rem; margin-top: .75rem; font-size: .875rem; color: var(--ink3_); }
+  const CSS = `:host { all: initial; --s1_: var(--tg-s1, var(--s1, Canvas)); --ink_: var(--tg-ink, var(--ink, CanvasText)); --ink3_: var(--tg-ink-3, var(--ink-3, GrayText));
+      --go_: var(--tg-go, var(--go, LinkText)); --accent_: var(--tg-accent, var(--accent, LinkText));
+      position: fixed; inset: 0; z-index: 99999; display: block; overflow: hidden; visibility: hidden; opacity: 0; cursor: progress;
+      background: radial-gradient(75% 48% at 50% 42%, color-mix(in srgb, var(--accent_) 17%, transparent), transparent), var(--s1_);
+      transition: opacity .16s ease, visibility 0s .16s; font-family: var(--tg-ui, var(--ui, system-ui, sans-serif)); }
+    :host([data-on]) { visibility: visible; opacity: 1; transition: opacity .2s ease; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .foot { position: absolute; left: 0; right: 0; top: 68%; text-align: center; }
+    .name { font-size: clamp(1.75rem, min(8vw, 11vh), 2.75rem); font-weight: 600; letter-spacing: -.025em; line-height: 1.15; color: var(--ink_); white-space: nowrap; }
+    .name b { font-weight: 600; color: transparent; background: linear-gradient(90deg, var(--go_), var(--accent_)); -webkit-background-clip: text; background-clip: text; }
+    .slow { padding: .5rem 1rem 0; font-size: .875rem; line-height: 1.4; color: var(--ink3_); }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    :host([data-on=card]) .box, :host([data-on=strip]) .box { --under_: var(--s1_); background: var(--s1_); border: 1px solid var(--rule_); border-radius: 1.25rem; padding: 1rem 1.5rem 1.125rem; box-shadow: var(--tg-shadow-2, var(--shadow-2, none)); }
-    :host([data-on=card]) svg { width: 9rem; } :host([data-on=card]) .name { font-size: 1.25rem; }
-    :host([data-on=card]) .slow, :host([data-on=strip]) .slow { display: none; }
-    :host([data-on=strip]) { place-items: start center; } :host([data-on=strip]) .box { flex-direction: row; gap: .5rem; margin-top: 7rem; padding: .25rem .875rem .25rem .5rem; border-radius: 999px; }
-    :host([data-on=strip]) svg { width: 4rem; } :host([data-on=strip]) .name { font-size: 1rem; margin: 0; }
-    .s1 { stop-color: var(--go_); } .s2 { stop-color: var(--accent_); }
-    .track { fill: none; stroke: var(--ink_); stroke-width: 1.5; opacity: .1; }
-    .eye { transform-origin: 255px 256px; animation: blink var(--t) ease-in-out infinite; }
-    .dna { fill: none; stroke: var(--accent_); stroke-width: 4; stroke-linecap: round; animation: strand var(--t) linear infinite; }
-    .k { fill: var(--go_); transform-origin: 255px 256px; animation: twist var(--t) cubic-bezier(.45, 0, .55, 1) infinite; animation-delay: calc(var(--i) * .09s); }
-    .dot { opacity: calc(1 - var(--i) * .28); transform: translate(380px, 155px); animation: orbit var(--t) linear infinite; animation-delay: calc(var(--i) * .045s); }
-    .dot path { fill: var(--under_); stroke: var(--accent_); stroke-width: 6; stroke-linejoin: round; } .look { fill: var(--accent_); animation: look var(--t) linear infinite; animation-delay: inherit; }
-    :host(:not([data-on])) * { animation-play-state: paused !important; }
-    @keyframes twist { 0%, 12% { transform: scaleY(1); fill: var(--go_); } 30% { transform: scaleY(-1); fill: var(--accent_); } 48% { transform: scaleY(1); fill: var(--go_); } 62% { transform: scaleY(-.55); fill: var(--accent_); } 76%, 100% { transform: scaleY(1); fill: var(--go_); } }
-    @keyframes strand { 0%, 8% { transform: translateX(0); opacity: 0; } 24%, 60% { opacity: .55; } 78% { opacity: 0; } 100% { transform: translateX(-192px); opacity: 0; } }
-    ${ROUND}
-    @keyframes blink { 0%, 84% { transform: scaleY(1); } 89% { transform: scaleY(.07); } 95%, 100% { transform: scaleY(1); } }
-    @keyframes sheen { to { background-position: -200% 0; } }
-    @media (prefers-reduced-motion: reduce) { :host, :host([data-on]) { transition: none; } .eye, .dna, .k, .dot, .look, .name b { animation: none; } .dna { opacity: 0; } }`;
+    @media (prefers-reduced-motion: reduce) { :host, :host([data-on]) { transition: none; } }`;
 
-  let host = null, said = null, slow = null, slowT = 0, leaving = 0, waiting = 0, cardT = 0;
-  const show = (kind) => {
+  // ── the drawing: from the time alone ──
+  const TAU = Math.PI * 2, ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), mix = (a, b, m) => a + (b - a) * m;
+  const hash = (i) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+  const paint = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  let lids = null, spots = null, hue = null;
+  const colours = () => { // the page's own tokens, read each time it shows (the theme may have changed)
+    const g = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), css = getComputedStyle(host);
+    return ["--go_", "--accent_"].map((k) => { g.fillStyle = css.getPropertyValue(k).trim(); g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); });
+  };
+  const logo = (g, cx, cy, w, a, beat) => {
+    lids = lids || LIDS.map((d) => new Path2D(d));
+    const s = w / 310, both = g.createLinearGradient(110, 0, 400, 0);
+    both.addColorStop(0, paint(hue[0], a)); both.addColorStop(1, paint(hue[1], a));
+    g.save(); g.translate(cx, cy); g.scale(s, s); g.translate(-255, -256);
+    g.fillStyle = both; lids.forEach((p) => g.fill(p));
+    g.fillStyle = paint(hue[0], a);
+    CANDLES.forEach(([x, b, e, w1, w2], i) => { const k = beat(i), m = (b + e) / 2; g.fillRect(x - 6, m + (b - m) * k, 12, (e - b) * k); g.fillRect(x - 1.5, m + (w1 - m) * k, 3, (w2 - w1) * k); });
+    g.restore();
+  };
+  const sample = () => { // where the ticks stand in the logo
+    const c = document.createElement("canvas"), on = []; c.width = 340; c.height = 180;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    logo(g, 170, 90, 310, 1, () => 1);
+    const d = g.getImageData(0, 0, 340, 180).data;
+    for (let y = 0; y < 180; y += 3) for (let x = 0; x < 340; x += 3) if (d[(y * 340 + x) * 4 + 3] > 120) on.push([(x - 170) / 310, (y - 90) / 310]);
+    return on;
+  };
+  const RR = 0.17, LONG = 0.72, TURNS = 5.2, T = 4.9; // the strand: half height, half length, turns; one round in s
+  const draw = (g, W, H, t) => {
+    spots = spots || sample();
+    const cx = W / 2, cy = H * 0.42, w = Math.min(W * 0.72, H * 0.62, 460), q = t % T, spin = t * 2.1;
+    // to .55 the ticks gather · to 1.6 the logo · to 2.4 it opens · to 4 the strand · to 4.9 it gathers again
+    const dna = q < 1.6 ? 0 : q < 2.4 ? ease((q - 1.6) / 0.8) : q < 4 ? 1 : 1 - ease((q - 4) / 0.9), loose = t < T ? 1 - ease(q / 0.55) : 0;
+    const whole = Math.pow(1 - Math.min(1, dna * 6), 2) * Math.pow(1 - Math.min(1, loose * 8), 2), size = w / 100;
+    if (whole > 0) logo(g, cx, cy, w, whole, (i) => 1 + 0.12 * whole * Math.sin(t * 5 + i));
+    if (whole >= 1) return;
+    spots.forEach(([lx, ly], i) => {
+      const h = hash(i), h2 = hash(i + 999), h3 = hash(i + 4242), m = ease(Math.max(0, Math.min(1, dna * 1.5 - h * 0.5))), kind = i % 5; // four in five make the two strands, one the rungs
+      const rung = kind === 4, side = kind < 2 ? 1 : -1, u = rung ? Math.round((h * 2 - 1) * 9) / 9 : h * 2 - 1, th = spin + u * TURNS, z = Math.cos(th) * (rung ? h2 * 2 - 1 : side);
+      const sy = Math.sin(th) * RR * (rung ? h2 * 2 - 1 : side) + (rung ? 0 : (h2 - 0.5) * 0.018);
+      let x = mix(lx, u * LONG, m), y = mix(ly, sy, m) + Math.sin(Math.PI * m) * (h3 - 0.5) * 0.3, a = mix(1, 0.55 + 0.45 * z, m);
+      if (loose) { const f = ease(Math.min(1, loose * 1.4 - h * 0.4)), way = h2 * TAU, far = f * (0.35 + h3 * 0.6); x += Math.cos(way) * far; y += Math.sin(way) * far; a *= 1 - f * 0.75; }
+      const d = size * mix(1, 1 + 0.45 * z, m) * (0.92 + 0.12 * Math.sin(t * 5 + h3 * 30)), k = Math.max(0, Math.min(1, (x + 0.47) / 0.94));
+      g.fillStyle = paint(hue[0].map((v, n) => mix(v, hue[1][n], k)), Math.max(0.08, a) * (1 - whole));
+      g.fillRect(cx + x * w - d / 2, cy + y * w - d / 2, d, d);
+    });
+  };
+
+  let host = null, canvas = null, said = null, slow = null, slowT = 0, leaving = 0, waiting = 0, actT = 0, frame = 0, since = 0;
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const play = () => {
+    frame = 0;
+    if (!host.dataset.on && getComputedStyle(host).visibility === "hidden") return;
+    const q = Math.min(2, window.devicePixelRatio || 1), W = host.clientWidth, H = host.clientHeight, g = canvas.getContext("2d");
+    if (canvas.width !== Math.round(W * q) || canvas.height !== Math.round(H * q)) { canvas.width = Math.round(W * q); canvas.height = Math.round(H * q); }
+    g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, W, H);
+    draw(g, W, H, still() ? 1 : (Date.now() - since) / 1000);
+    frame = requestAnimationFrame(play);
+  };
+  const MEMO = "tg.loader"; // the page that opens carries on where this one was, instead of starting again
+  const begun = () => { let at = 0; try { at = Number(sessionStorage.getItem(MEMO)); sessionStorage.removeItem(MEMO); } catch (e) { /* private mode */ } return Date.now() - at < 15000 ? at : Date.now(); };
+  const show = (kind = "page") => {
     if (!host) {
       host = document.createElement("tg-loader");
       host.setAttribute("role", "status");
       const root = host.attachShadow({ mode: "open" });
-      root.innerHTML = `<style>${CSS}</style><div class="box">${MARK}<div class="name" aria-hidden="true">trade<b>Genome</b></div><div class="slow" aria-hidden="true"></div><span class="sr"></span></div>`;
-      slow = root.querySelector(".slow"); said = root.querySelector(".sr");
-      host.addEventListener("click", hide);
+      root.innerHTML = `<style>${CSS}</style><canvas aria-hidden="true"></canvas><div class="foot"><div class="name" aria-hidden="true">trade<b>Genome</b></div><div class="slow" aria-hidden="true"></div><span class="sr"></span></div>`;
+      canvas = root.querySelector("canvas"); slow = root.querySelector(".slow"); said = root.querySelector(".sr");
+      host.addEventListener("click", () => { if (slow.textContent) hide(); }); // a second tap in a hurry changes nothing
     }
     if (!host.isConnected) { document.documentElement.append(host); host.getBoundingClientRect(); } // beside <body>: wire:navigate swaps the body
-    if (host.dataset.on === "page" && kind !== "page") return;
+    if (host.dataset.on) { if (kind === "page") host.dataset.on = kind; return; }
+    hue = colours(); since = begun();
     host.dataset.on = kind; said.textContent = "Loading"; slow.textContent = "";
+    if (!frame) play();
     clearTimeout(slowT);
     slowT = setTimeout(() => { slow.textContent = said.textContent = "Still loading. Tap to go back to the page."; }, SLOW);
   };
-  const hide = () => {
-    clearTimeout(leaving); clearTimeout(cardT); clearTimeout(slowT); leaving = 0; waiting = 0;
-    if (host) { delete host.dataset.on; said.textContent = ""; }
-  };
+  const off = () => { clearTimeout(slowT); if (host) { delete host.dataset.on; said.textContent = ""; } };
+  const hide = () => { clearTimeout(leaving); clearTimeout(actT); leaving = 0; waiting = 0; off(); };
+  window.addEventListener("pagehide", () => { try { if (host && host.dataset.on) sessionStorage.setItem(MEMO, String(since)); } catch (e) { /* private mode */ } });
 
   // ── another page opens ──
   const leave = (e) => { clearTimeout(leaving); leaving = setTimeout(() => { if (!(e && e.defaultPrevented)) show("page"); }, WAIT.page); };
@@ -107,30 +133,44 @@
   // ── an action inside the page: the requests that follow a tap (or the opening of the page) ──
   let tapAt = performance.now(), tapOn = null, open = 0, owed = false, freeAt = -1e9;
   const quietTap = () => !!(tapOn && performance.now() - tapAt < TAP && tapOn.closest && tapOn.closest("[data-no-loader]"));
-  const tap = (e) => { tapAt = performance.now(); tapOn = e.target; owed = !!window.Livewire && open > 0; };
+  const TYPED = "textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=submit], [type=button], [type=image], [type=file])";
+  const tap = (e) => { // going from one field to the next saves what was typed: that is no tap to wait for
+    const typed = e.type !== "submit" && e.target.matches && e.target.matches(TYPED);
+    tapAt = typed ? -1e9 : performance.now(); tapOn = e.target; owed = !typed && !!window.Livewire && open > 0;
+  };
   ["click", "submit", "change"].forEach((k) => document.addEventListener(k, tap, true));
   const ON_CHART = /\/api\/((live\/)?day|story|stories|strategies)\b/;
-  const counts = (u) => {
+  const refresh = (o) => { // a wire:poll that happens to run just after a tap
+    if (!window.Livewire || !o || typeof o.body !== "string" || (tapOn && tapOn.closest && tapOn.closest("[wire\\:click]"))) return false;
+    try {
+      const own = new Set(["$refresh"]), polls = document.evaluate('//@*[starts-with(name(), "wire:poll")]', document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      for (let i = 0; i < polls.snapshotLength; i++) own.add(polls.snapshotItem(i).value.replace(/\(.*$/, ""));
+      return JSON.parse(o.body).components.every((c) => !Object.keys(c.updates || {}).length && c.calls.every((k) => own.has(k.method)));
+    } catch (e) { return false; }
+  };
+  const counts = (u, o) => {
+    if (!tapOn && window.Livewire) return false; // a Laravel page arrives whole; a Sentinel page still asks for its numbers
     const now = performance.now(), chart = typeof window.openMarkets === "function";
     if (chart && !ON_CHART.test(String((u && u.url) || u))) return false;
+    if (!(now - tapAt < TAP || (owed && now - freeAt < 150)) || refresh(o)) return false;
     if (owed && now - freeAt < 150) { owed = false; return true; } // Livewire held the tap back until its refresh was done
     return now - tapAt < TAP && !quietTap();
   };
   const begin = () => {
-    if (!waiting++) cardT = setTimeout(() => show(typeof window.openMarkets === "function" ? "strip" : "card"), WAIT.card);
-    const mine = cardT;
+    if (!waiting++) actT = setTimeout(() => show("act"), WAIT.act);
+    const mine = actT;
     let over = false;
     return () => {
       if (over) return;
       over = true;
-      if (mine !== cardT || !waiting || --waiting) return;
-      clearTimeout(cardT);
-      if (host && host.dataset.on && host.dataset.on !== "page") { clearTimeout(slowT); delete host.dataset.on; said.textContent = ""; }
+      if (mine !== actT || !waiting || --waiting) return;
+      clearTimeout(actT);
+      if (host && host.dataset.on && host.dataset.on !== "page") off();
     };
   };
   const ask = window.fetch;
   window.fetch = function (u, o) {
-    const end = counts(u) ? begin() : null, p = ask.apply(this, arguments), done = () => { open--; freeAt = performance.now(); if (end) end(); };
+    const end = counts(u, o) ? begin() : null, p = ask.apply(this, arguments), done = () => { open--; freeAt = performance.now(); if (end) end(); };
     open++;
     p.then((r) => {
       if (!end) return done();
