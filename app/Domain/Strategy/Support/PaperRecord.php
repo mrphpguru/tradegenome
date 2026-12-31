@@ -44,7 +44,7 @@ final class PaperRecord
             'open' => $open ? ['live' => $open['seconds'] > 0, 'net' => $open['net_inr'] ?? null] : null];
     }
 
-    /** The trade that is open now, however long ago it started (alerts/irpaper.py open_row). @return ?array{since: CarbonImmutable, day: int, looked: CarbonImmutable, net: ?float, words: list<string>, legs: list<array>} */
+    /** The trade that is open now, however long ago it started (alerts/irpaper.py open_row). @return ?array{since: CarbonImmutable, day: int, looked: CarbonImmutable, net: ?float, conf_ms: ?int, words: list<string>, legs: list<array>} */
     public static function open(?array $record): ?array
     {
         $o = collect($record['open'] ?? [])->sortBy('entry_ms')->last();
@@ -54,7 +54,7 @@ final class PaperRecord
         $at = fn (string $k) => CarbonImmutable::createFromTimestampMs((int) $o[$k])->timezone('Asia/Kolkata');
         $words = isset($o['legs']) ? [] : array_values(array_filter([($o['side'] === 'long' ? 'Bought at ' : 'Sold at ').(float) $o['entry'], ($o['stop_now'] ?? null) !== null ? 'stop '.(float) $o['stop_now'] : null, ($o['target'] ?? null) !== null ? 'target '.(float) $o['target'] : null]));
 
-        return ['since' => $at('entry_ms'), 'day' => (int) $at('entry_ms')->startOfDay()->diffInDays($at('at_ms')->startOfDay()) + 1, 'looked' => $at('at_ms'), 'net' => $o['net_inr'] ?? null, 'words' => $words, 'legs' => LegWords::of($o['legs'] ?? [], open: true)];
+        return ['since' => $at('entry_ms'), 'day' => (int) $at('entry_ms')->startOfDay()->diffInDays($at('at_ms')->startOfDay()) + 1, 'looked' => $at('at_ms'), 'net' => $o['net_inr'] ?? null, 'conf_ms' => $o['conf_ms'] ?? null, 'words' => $words, 'legs' => LegWords::of($o['legs'] ?? [], open: true)];
     }
 
     private static function file(string $dir, int $versionId, string $market): ?array

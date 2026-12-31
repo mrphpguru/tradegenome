@@ -10,7 +10,7 @@ a tap opens the draft on its own screen with today's contents; video requests ar
 **Why:** today's page opens on one draft, the list is a narrow side box of names, and only the newest 30 drafts load.
 **How to apply:** rows come from `PublicLab\Support\RuleDraftList`; add a state or column there, never a second list. Money, dollars and R are never
 compared: "Best result first" sorts each unit by itself, winners first. Browser check: `TG_E2E_JOURNEY=rule_drafts_list`. See [[feedback-design-system]].
-31 Dec 2026: Backtest, Paper and Live in the stage bar each show the same table from their own trades (owner's ask); one table, never a second one (`StageTrades`, `BacktestNumbers::forRule`).
+31 Dec 2026: Backtest, Paper and Live in the stage bar each show the same table from their own trades (owner's ask); one table, never a second one (`StageTrades`, `BacktestNumbers::forRule`). The On paper list compares paper with the backtest; every trade count he sees must open those trades.
 
 **Archive / delete (26 Dec):** live on the T40 since 26 Dec as mockup 124: `RetireRuleDraft` archives, restores, deletes. Archive stops paper and moves the rule's export to `strategy-ir/archived/`, which Sentinel does not list; restore leaves paper stopped. Delete keeps one line in `lab_rule_draft_deletions`. Never delete a `strategy_versions` row that has executions: it cascades to real journal trades.
 

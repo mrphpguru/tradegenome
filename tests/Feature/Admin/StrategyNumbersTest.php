@@ -176,4 +176,25 @@ class StrategyNumbersTest extends TestCase
         $this->get($url.'&stage=live')->assertDontSee('No live trade yet')->assertSee('+₹740')->assertSee('Live with real money, after charges')->assertSee('entry 80, exit 68')->assertSee('Starting capital');
         $this->get($url)->assertSee('aria-label="Backtest result"', false)->assertSee('+₹1,500');
     }
+
+    /** Owner 31 Dec 2026, on the On paper list: "Give matrics what it is doing. How diff. Number of trade must be clickable". */
+    public function test_the_on_paper_list_shows_paper_beside_the_backtest_and_opens_its_trades(): void
+    {
+        $run = $this->straddle();
+        $d = LabRuleDraft::first();
+        app(\App\Domain\Strategy\Actions\ChangeStrategyStage::class)($d->version, 'nifty', \App\Domain\Strategy\Enums\StrategyStage::Paper, $this->owner);
+        $list = '/admin/system/lab-requests?status=paper';
+        $this->actingAs($this->owner)->get($list)->assertOk()->assertSee('Nothing has closed yet, so there is nothing to compare.')->assertSee("See the 4 backtest trades")->assertDontSee('paper trades"', false);
+        $t0 = 1_798_431_000_000;
+        $leg = ['side' => 'sell', 'kind' => 'CE', 'strike' => 25250.0, 'qty' => 65, 'entry' => 73.55, 'exit' => 60.0];
+        $open = ['conf_ms' => $t0 + 3 * self::DAY, 'entry_ms' => $t0 + 3 * self::DAY, 'side' => 'long', 'at_ms' => $t0 + 4 * self::DAY, 'net_inr' => 880.0, 'legs' => [$leg + ['stopped' => null]]];
+        File::ensureDirectoryExists($this->dir.'/bot-sentinel/strategy-paper');
+        File::put($this->dir.'/bot-sentinel/strategy-paper/v'.$run->strategy_version_id.'__nifty.json', json_encode(['unit' => 'inr', 'since' => '2026-12-27T14:57:38+00:00', 'updated_at' => '2026-12-30T08:46:14+00:00', 'open' => [$open],
+            'trades' => array_map(fn ($i, $net) => ['entry_ms' => $t0 + $i * self::DAY, 'side' => 'long', 'net_inr' => $net, 'legs' => [$leg]], [0, 1, 2, 3], [-2000, -1000, 1500, -500])]));
+        // 4 trades, −2,000, 25% won, −500 a trade; the backtest: +1,500, 50% won, +375 a trade
+        $this->get($list)->assertSee('See the 4 paper trades')->assertSeeInOrder(['Average a trade', '−₹500', '+₹375', '−₹875'])->assertSeeInOrder(['Won', '25%', '50%', '−25 pts'])
+            ->assertSee('1 trade open now, day 2')->assertSee('+₹880')->assertSee('Sold 25,250 call')->assertSee('/story/'.$run->strategy_version_id.'/'.$open['conf_ms'].'?market=nifty', false)
+            ->assertSee('run-trades-paper-'.$run->id, false)->assertSee('4 of 30 trades: too few to judge yet.');
+        $this->get('/admin/system/lab-requests')->assertDontSee('Average a trade');
+    }
 }

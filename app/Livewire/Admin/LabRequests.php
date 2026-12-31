@@ -427,6 +427,7 @@ class LabRequests extends Component
             'needs' => $needs,
             'folds' => $folds,
             'lines' => $page->filter(fn ($r) => $r['run_id'] !== null)->mapWithKeys(fn ($r) => [$r['id'] => RuleDraftList::line($r['run_id'])])->all(),
+            'papers' => $this->status === 'paper' ? StrategyTestRun::with('version')->whereIn('id', $page->pluck('paper_run')->filter())->get()->mapWithKeys(fn ($r) => [$r->id => StageTrades::compare($r)])->all() : [],
             'matching' => $rows->count(),
             'marketNames' => $all->where('market_id', '!=', '')->pluck('market', 'market_id')->sort()->all(),
             'filters' => $this->filters(),

@@ -98,6 +98,7 @@ final class RuleDraftList
                 default => $count.', newest '.lcfirst($new['stage']),
             },
             'run_id' => $best['run_id'] ?? null,
+            'paper_run' => $paper['paper_run'] ?? null,
             'result' => $best === null ? null : ($cmp ? ['net' => $nets[$best['n']], 'unit' => $cmp['unit'],
                 'says' => 'version '.$best['n'].($nets[$best['n']] > 0 ? ' makes most' : ' loses least')] : ['says' => 'version '.$best['n']]) + $best['result'],
             'updated' => $this->newest($rows->pluck('updated')->all()),
@@ -255,6 +256,8 @@ final class RuleDraftList
             'can_test' => $group === 'todo' && isset(QueueTestRun::MARKETS[$market]),
             'run_id' => $done?->id,
             'run' => $done,
+            // the test on the market it is on paper for: what the On paper list compares with (StageTrades::compare)
+            'paper_run' => $paper ? $runs->first(fn ($r) => $r->kind === StrategyTestRun::OFFICIAL && $r->status === TestRunStatus::Done && $r->market === $paper->market)?->id : null,
             'result' => $done ? self::result($done, $ir) : null,
             'updated' => $this->newest([$d->updated_at, $runs->first()?->finished_at ?? $runs->first()?->created_at, $stages->last()?->created_at]),
             'find' => mb_strtolower($name.' '.$rule.' '.$marketName.' #'.$d->id),

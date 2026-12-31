@@ -70,7 +70,7 @@
                     @elseif (! $setNumbers)
                         <p>No {{ $live ? 'live' : 'paper' }} trade has closed yet. The numbers fill in from the first one.</p>
                     @endif
-                    @if ($o = $set['open'] ?? null)<p>Open now, day {{ $o['day'] }}@if ($o['net'] !== null): <span class="font-mono font-semibold {{ $tone($o['net']) }}">{{ RuleDraftList::money($o['net'], '₹') }}</span>@endif <span class="text-slate-500">· counted above once it closes</span></p>
+                    @if ($o = $set['open'] ?? null)<p>@if ($o['story'] ?? null)<a href="{{ $o['story'] }}" class="text-primary-600 underline decoration-primary-600/40 underline-offset-4 hover:text-primary-700">Open now, day {{ $o['day'] }}</a>@else Open now, day {{ $o['day'] }}@endif @if ($o['net'] !== null) <span class="font-mono font-semibold {{ $tone($o['net']) }}">{{ RuleDraftList::money($o['net'], '₹') }}</span>@endif <span class="text-slate-500">· counted above once it closes</span></p>
                     @elseif ($set['open_count'] ?? 0)<p>{{ $set['open_count'] }} open now <span class="text-slate-500">· counted above once closed</span></p>@endif
                     @if (! $live && $setNumbers && $setNumbers['trades'] < $paperGoal)<p class="text-xs text-slate-500">{{ $setNumbers['trades'] }} of {{ $paperGoal }} trades: too few to judge yet.</p>
                     @elseif ($live && $set === null)<p class="text-xs text-slate-500">Before live: {{ implode(', ', \App\Domain\Strategy\Support\LiveGate::lines()) }}.</p>@endif

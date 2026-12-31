@@ -2,6 +2,7 @@
 
 namespace App\Domain\Strategy\Support;
 
+use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
 
 /**
@@ -32,7 +33,31 @@ final class StageTrades
         $raw = array_values(array_filter($rec['trades'] ?? [], fn ($t) => is_array($t) && isset($t['entry_ms']) && isset($t[$inr ? 'net_inr' : 'r'])));
 
         return self::pack($version, $market, $raw, $inr, strtotime((string) ($rec['since'] ?? '')) * 1000, strtotime((string) ($rec['updated_at'] ?? '')) * 1000)
-            + ['open' => PaperRecord::open($rec), 'open_count' => count($rec['open'] ?? [])];
+            + ['open' => self::withStory(PaperRecord::open($rec), $version, $market), 'open_count' => count($rec['open'] ?? [])];
+    }
+
+    private static function withStory(?array $open, StrategyVersion $version, string $market): ?array
+    {
+        return $open === null ? null : $open + ['story' => $open['conf_ms'] === null ? null
+            : route('system.builder-story', ['version' => $version->id, 'conf' => (int) $open['conf_ms'], 'market' => $market], false)];
+    }
+
+    /**
+     * A version on paper beside its own backtest ($run: its finished official test on that market), the same numbers for both.
+     *
+     * @return array{run: StrategyTestRun, unit: string, paper: ?array, backtest: ?array, rows: list<array>, test_rows: list<array>, open: ?array, since: string, goal: int}
+     */
+    public static function compare(StrategyTestRun $run): array
+    {
+        $version = $run->version;
+        $set = self::paper($version, (string) $run->market);
+        $tested = TestRunTrades::tested($run);
+        $testRows = TestRunTrades::rows($run);
+        $back = BacktestNumbers::forRule($testRows, $tested, $version->ir, $run->market, isset($tested['money']));
+        $paper = $set && $set['rows'] ? BacktestNumbers::forRule($set['rows'], $set, $version->ir, $run->market, $set['inr']) : null;
+
+        return ['run' => $run, 'unit' => $paper['symbol'] ?? $back['symbol'] ?? '₹', 'paper' => $paper, 'backtest' => $back, 'rows' => $set['rows'] ?? [], 'test_rows' => $testRows,
+            'open' => $set['open'] ?? null, 'since' => $set ? (string) BacktestNumbers::testDay($set['from_ms'], false, 'j M') : 'today', 'goal' => LiveGate::get()['min_paper_trades']];
     }
 
     private static function live(StrategyVersion $version, string $market): ?array

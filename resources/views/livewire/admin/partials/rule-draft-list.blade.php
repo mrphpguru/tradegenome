@@ -77,6 +77,10 @@
                     </ul>
                 </div>
             @endforeach
+            @foreach ($papers as $p)
+                @if ($p['rows'])@include('livewire.admin.partials.run-trades', ['r' => $p['run'], 'list' => $p['rows'], 'listId' => 'paper-'.$p['run']->id, 'listName' => 'on paper'])@endif
+                @if ($p['test_rows'])@include('livewire.admin.partials.run-trades', ['r' => $p['run'], 'list' => $p['test_rows']])@endif
+            @endforeach
             @if ($needs->isNotEmpty())
                 <details class="{{ $card }} group" wire:key="needs" wire:ignore.self @if ($rows->isEmpty()) open @endif>
                     <summary class="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">{{ $needs->count() }} {{ $needs->count() === 1 ? 'draft needs' : 'drafts need' }} you <span class="font-normal text-xs text-slate-500">to fix or approve</span>

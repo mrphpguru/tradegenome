@@ -138,7 +138,7 @@ words. It only retells; its legs add up to the trade's own result (tested). Page
 the price was from the strike at the start and is now (owner 28 Dec 2026); the lists of trades and the open paper trade say the same (`LegWords`, partial `leg-lines`). A
 one-day trade opens on 5M, a longer one on the rule's own. Browser test: `TG_E2E_JOURNEY=play_story bash tests/e2e/save_and_backtest.sh` (made-up day).
 **Backtest, Paper, Live (owner 31 Dec 2026):** on a strategy's screen the three names in the stage bar are buttons (the chosen one bold and underlined, no box: his ask, 07:09 IST); each shows the same table of numbers from its own trades
-(`StageTrades`), on the backtest's capital. Live reads only real trades, never dry runs. Browser test: `TG_E2E_JOURNEY=strategy_details`.
+(`StageTrades`), on the backtest's capital. Live reads only real trades, never dry runs. The On paper list (`?status=paper`) puts paper beside the backtest with the difference, for each strategy (`StageTrades::compare`). Browser test: `TG_E2E_JOURNEY=strategy_details`.
 **A chart rule's trade on the same page (owner 30 Dec 2026, "Make this page usable"):** the first line is the result in R after charges; the
 chart is the main thing and opens on the whole ended trade; under it why it hit the SL or TP (the charts' `viewer/story_why.py`), what price did in
 the 24 hours after a stop, and the charges when they took 0.1R or more. Replay starts at the entry; between steps the card says points and R so far
