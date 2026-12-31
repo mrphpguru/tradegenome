@@ -9,6 +9,9 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - 15:51 IST (a redrawn header with new menus and a side drawer): "No why you are changing current header style".
 
 **The header stays exactly as it is on the live page: same rows, buttons and look, never more than three rows.** Do not restyle it or move its buttons. Only what stands below it changes: under the candles come the strategy button with its money (in place of the trade boxes and "All"), both options, and the sentence with the next check. Something that needs room later goes into a menu or a side drawer, never into a fourth row.
+- 16:01 IST (the drawing with the current header): "No not at all you are not doing your work". So the separate drawing is over: the proposal is now the REAL chart page with the changes, on a private copy (branch `claude/project-thread-uuzfp3`, not on main, not live), at the same link with stored prices of 28 Dec. The files in this folder are the rejected drawing, kept as the record.
+
+**What changes on the real page, phone only (laptop and tablet unchanged):** Trading = strategy button with the list, its money, every option in view, "Nothing for you to do" with what ends it; no day levels, no strike names at the edge, RSI only under the trade it ends. Story = the money, one step at a time with ‹ ›, the money's way; no advice line. Analysis = the market only, no trade line at the bottom; levels in words ("Yesterday high", "Opening low"). In Replay the header had four rows: the trend strip gives way to the date row, so three at most.
 
 | Screen | Its one question | Shows | Never shows |
 |---|---|---|---|

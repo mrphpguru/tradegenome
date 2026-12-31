@@ -1892,6 +1892,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - 2026-12-31 (builder thread) Drawing 140 redrawn after his 15:42 IST words ("Now everything is confused between the purpose of these 3 screen"): Analysis = the market only, Trading = now only (also with no trade open), Story = what happened. Still WAITS for his yes, no code.
     - 2026-12-31 (builder thread) Drawing 140, header redrawn after his 15:49 IST words ("header must be 3 row max"): three rows on every screen, market menu, timeframe menu, strategy menu, side drawer. WAITS for his yes, no code.
     - 2026-12-31 (builder thread) Drawing 140, current header put back after his 15:51 IST words ("No why you are changing current header style"): the chart header is not to be changed; the strategy button stands under the candles. WAITS for his yes, no code.
+    - 2026-12-31 (builder thread) Drawing 140 dropped after his 16:01 IST words; the three screens are now shown on a private copy of the real chart page (branch `claude/project-thread-uuzfp3`, `legs.js`, `legs.css`, `app.js`, `story.js`; phone only). WAITS for his yes, not on main, not live.
       Looked first: drawings 137, 134, 131, `legs.js`, `sheet.js`.
   - [ ] 116-4 Pause and Stop on the strategy's page in Sentinel. Stop = asks once, closes all legs together, "closed by you" apart from the rule's results, then Archived in the builder.
   - [ ] 116-5 "Tested, not running" leaves Sentinel.
