@@ -52,3 +52,10 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - The code that can go live holds Trading only: the phone Story and Analysis are the live ones, compared picture by picture. The three-screen code is commit `75b9c91e` on `claude/project-thread-uuzfp3`; take Story and Analysis from there when he gives his yes for them.
 - **APPROVED for Trading on a phone:** owner 31 Dec 17:49 IST, "Yes, put it live". Story and Analysis wait.
 - A trade finished today opens on its own candles, not on the newest ones (owner 31 Dec 17:59 IST "Yah").
+
+**31 Dec 2026, 18:25 IST, Story on a phone, private copy** (owner 18:11 IST "Yes" to going on with Story). Waits for his answer; code only on branch `claude/project-thread-uuzfp3`.
+- Same look as Trading: clean candles, one strategy button, table or graph, the money once. No session colours, day lines, EMAs or money label on the candles.
+- Each step has its number on its candle. Under the candles "‹ 2 of 3 · Stop hit 09:43 ›" tells one step in one or two whole sentences; the options and the money stand as they were at that moment. It opens on "Now" (or "Trade over" with the result).
+- The step line is always three lines high, so the candles do not jump. In Replay › goes on to the next step.
+- No advice line in Story. The pull-up sheet keeps every step, each option and the money day by day. The list also offers "Older trades".
+- A past moment's money is before charges and says so when the live total has charges in it. A candle held under the finger names its time, in Trading too.
