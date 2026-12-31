@@ -5,6 +5,7 @@ understand what we did in few days". It summarises; the detail is in the dated l
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
+- **31 Dec 08:14 IST: live at `549b6930`**: tablet faults fixed on the Story page, the strategy page, the top bar and the Sentinel chart header (page files only, no restarts). Tablet sizes are part of every design test now.
 - **31 Dec 07:52 IST: live at `21282e9a`**: the On paper list shows each strategy's paper numbers beside its backtest (page files only, no restarts).
 - **31 Dec 07:10 IST: live at `aebde4bb`**: the chosen stage name on a strategy's screen has no box (page file only).
 - **31 Dec 06:59 IST: live at `d03d8b15`**: Backtest, Paper and Live each show the full numbers on a strategy's screen (page files only, no restarts).
