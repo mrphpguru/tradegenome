@@ -310,6 +310,13 @@ const Legs = (() => {
   }
   function closeList() { if (u.pop) u.pop.hidden = true; }
 
+  // a phone in Trading: a trade that began today on small candles opens on 5M, once, so his own later pick stays; leaving it gives his size back
+  function size_(c, P) {
+    const day_ = now_() && c && c.s && c.s.tf !== "1H" && c.s.tf !== "4H" && c.s.tf !== "1D" && day(P.start_ms) === day(now());
+    if (u.back && !day_) { const [was, set] = u.back; u.back = null; if (S.tf === set) selectTfFromPanel(was); return; }
+    if (day_ && !u.back && sec() > 300) { u.back = [S.tf, "5M"]; selectTfFromPanel("5M"); }
+  }
+
   function draw() {
     if (!u.el || !S.day) return;
     const c = pick(), P = c && c.s ? norm(c.s.position) : null, sig = c ? `${c.id}|${P ? P.legs.length + "|" + (P.end_ms || 0) : c.why || "wait"}|${P ? `${slim(P)}|${u.off}|${phone()}|${telling()}` : ""}|${many().map((t) => idOf(t)).join()}` : "";
@@ -317,7 +324,7 @@ const Legs = (() => {
     u.cur = c; u.P = P;
     const rowsOn = !!P && !u.off;
     if (rowsOn !== document.body.classList.contains("haslegs")) { document.body.classList.toggle("haslegs", rowsOn); renderCoach(); }  // the paper card moves to the side panel, back when the rows go
-    const act = `${now_()}|${c && c.id}`; if (act !== u.act) { u.act = act; document.body.classList.toggle("acting", now_()); layoutVolume(); render(); if (now_()) setTimeout(() => { if (now_()) $("navlatest").click(); }, 120); }
+    const act = `${now_()}|${c && c.id}`; if (act !== u.act) { u.act = act; document.body.classList.toggle("acting", now_()); layoutVolume(); render(); size_(c, P); if (now_()) setTimeout(() => { if (now_()) $("navlatest").click(); }, 120); }
     if (now_() && S.drawn) { const r = chart.timeScale().getVisibleLogicalRange(); document.body.classList.toggle("behind", !!r && r.to < S.drawn.length - 1); }  // ≫ shows only when the newest candle is out of view
     if (sig !== u.sig) { if (fresh) u.sp = null; u.sig = sig; build(); }
     if (!P || !S.drawn || !S.drawn.length) return over(null);

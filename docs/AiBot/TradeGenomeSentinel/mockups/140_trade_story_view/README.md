@@ -37,4 +37,4 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - An option entered again says what the earlier try cost ("in again after −₹1,222, stop at 87.1"), so the row adds up.
 - The last line gives the loss limit, the profit limit and the time. No RSI line: it ends no straddle.
 - Story now opens the trade on the screen (it opened RSI 52/32 while the straddle was shown).
-- To decide: an intraday trade needs small candles (5M in the copy); the page keeps the candle size he used last.
+- On the private copy a trade that began today on small candles opens on 5M by itself; his own pick stays, and another trade or view gives his size back. Suggested by us, waits for his answer.
