@@ -69,7 +69,7 @@ def test_the_visual_check_counts_faults_budget_and_errors():
         'today|400|dark|overlap|span "GOLD #,###.##" × b "x"', "today|400|dark|budget|ready_ms over 1500",
         "chart-gold|1366|light|budget|js_css_kb over 300", "chart-gold|1366|light|page-error|boom"}
     assert {p["id"] for p in check.pages()} >= {"today", "chart-gold", "design", "journal-login"}
-    assert [s["id"] for s in check.SIZES] == ["400", "1366", "2560", "3840@200"]
+    assert [s["id"] for s in check.SIZES] == ["400", "768", "1024", "1366", "2560", "3840@200"]  # a tablet both ways (owner 31 Dec 2026)
 
 
 def test_a_screenshot_is_served_by_its_exact_name_only(tmp_path, monkeypatch):

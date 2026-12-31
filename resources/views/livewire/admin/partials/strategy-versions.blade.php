@@ -36,7 +36,7 @@
             </div>
             <p class="flex justify-between gap-2 py-1.5 pr-10 pl-3 text-xs text-slate-500"><span>{{ VersionComparison::day($c['from']) }}</span><span>the dotted line is {{ $unit === 'R' ? '0 R' : $unit.'0' }}</span><span>{{ VersionComparison::day($c['to']) }}</span></p>
         @endif
-        <div class="grid {{ [2 => 'grid-cols-2', 3 => 'grid-cols-3', 5 => 'grid-cols-4 @4xl:grid-cols-5'][$count] ?? 'grid-cols-4' }} gap-px bg-slate-200 {{ $chart ? 'border-t border-slate-200' : '' }}" role="group" aria-label="Versions">
+        <div class="grid {{ [2 => 'grid-cols-2', 3 => 'grid-cols-3', 5 => 'grid-cols-4 @xl:grid-cols-5'][$count] ?? 'grid-cols-4' }} gap-px bg-slate-200 {{ $chart ? 'border-t border-slate-200' : '' }}" role="group" aria-label="Versions">
             @foreach ($family['versions'] as $v)
                 @php $on = $v['n'] === $n; @endphp
                 <button type="button" wire:click="version({{ $v['id'] }})" wire:key="ver-{{ $v['id'] }}" aria-pressed="{{ $on ? 'true' : 'false' }}"

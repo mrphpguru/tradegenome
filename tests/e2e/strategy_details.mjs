@@ -79,11 +79,11 @@ await stage("Live").click(); await result("Live").waitFor();
 check((await result("Live").innerText()).includes("No live trade yet"), "Live before any live trade: says so"); if (shots) await page.screenshot({ path: `${shots}/stage-live-390.png` });
 await stage("Backtest").click(); await result("Backtest").waitFor(); await page.waitForFunction((v) => [...document.querySelectorAll("dt")].find((d) => d.textContent === "Average per trade")?.nextElementSibling.textContent === v, back);
 check(true, "back to the backtest's own numbers");
-for (const theme of ["light", "dark"]) for (const width of [360, 1366]) { await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme); await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]); await page.setViewportSize({ width, height: 800 }); await page.goto(url + "&stage=paper");
+for (const theme of ["light", "dark"]) for (const width of [360, 768, 1024, 1366]) { await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme); await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]); await page.setViewportSize({ width, height: 800 }); await page.goto(url + "&stage=paper");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Paper at ${width} ${theme}: nothing sideways`); if (shots) await page.screenshot({ path: `${shots}/stage-paper-${width}-${theme}.png` }); }
 // the On paper list: paper beside the backtest, both trade counts open their trades, the open trade opens its Story
 php(`app(App\\Domain\\Strategy\\Actions\\ChangeStrategyStage::class)(App\\Domain\\Strategy\\Models\\StrategyVersion::find(${vid}), 'nifty', App\\Domain\\Strategy\\Enums\\StrategyStage::Paper, App\\Models\\User::first());`);
-for (const theme of ["dark", "light"]) for (const width of [1366, 360]) { await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme); await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]); await page.setViewportSize({ width, height: 800 }); await page.goto(`${base}/admin/system/lab-requests?status=paper`);
+for (const theme of ["dark", "light"]) for (const width of [1366, 1024, 768, 360]) { await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme); await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]); await page.setViewportSize({ width, height: 800 }); await page.goto(`${base}/admin/system/lab-requests?status=paper`);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("li table td")].every((d) => d.scrollWidth <= d.clientWidth + 1 && (() => { const g = document.createRange(); g.selectNodeContents(d); const p = d.previousElementSibling, t = g.getBoundingClientRect(); if (!t.width || !p) return true; g.selectNodeContents(p); return t.left - g.getBoundingClientRect().right >= 6; })())), `On paper list at ${width} ${theme}: every number fits`); if (shots) await page.screenshot({ path: `${shots}/onpaper-${width}-${theme}.png`, fullPage: true }); }
 const li = page.locator("li", { hasText: "NIFTY short straddle at 09:20" });
 check(/Average a trade\s+−₹646\s+−₹\d+/.test(await li.innerText()), `paper beside the backtest: ${(await li.innerText()).match(/Average a trade.*/)?.[0]}`);
@@ -92,7 +92,7 @@ for (let k = 0; k < 2; k++) { await li.locator('button[aria-label="See the 3 pap
 await li.locator('button[aria-label="See the 77 backtest trades"]').click(); await trow.first().waitFor(); check(await trow.count() === 77, "the backtest count opens its 77"); await page.keyboard.press("Escape"); await trow.first().waitFor({ state: "hidden" });
 await li.locator('a:has-text("1 trade open now")').click(); await page.waitForURL(/\/story\//); check(true, "the open trade opens its Story");
 await page.setViewportSize({ width: 390, height: 844 }); await page.goto(url);
-for (const theme of ["light", "dark"]) for (const width of [360, 390, 1366, 2560, 3840]) {
+for (const theme of ["light", "dark"]) for (const width of [360, 390, 768, 1024, 1366, 2560, 3840]) {
   await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]);
   await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme);
   await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });

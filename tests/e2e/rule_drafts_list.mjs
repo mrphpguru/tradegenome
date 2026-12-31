@@ -88,7 +88,7 @@ check(await see("of 17") && await page.locator('main a:has-text("VWAP return")')
 
 const open = `${url}?draft=${php("echo App\\Domain\\PublicLab\\Models\\LabRuleDraft::where('status','needs_person')->value('id');")}`;
 const tested = `${url}?draft=1`;
-for (const theme of ["light", "dark"]) for (const width of [360, 400, 1366, 2560, 3840]) {
+for (const theme of ["light", "dark"]) for (const width of [360, 400, 768, 1024, 1366, 2560, 3840]) {
   await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]);
   await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme);
   await page.setViewportSize({ width, height: width < 500 ? 860 : 900 });

@@ -32,7 +32,7 @@ Every screen must meet all ten. "Must" means a change that breaks one does not s
 | S4 | **Gallery** | Every component is shown on one living page, `/s/design`, in light and dark, at every size. A new or changed component is approved there first. |
 | S5 | **One system for both front ends** | Sentinel (plain pages) and TradeGenome (Laravel + Tailwind) read the same tokens and look like one app. |
 | S6 | **Accessibility (WCAG 2.2 AA)** | Contrast: 4.5:1 for text, 3:1 for large text and UI marks. Full keyboard use with a visible focus. Touch targets at least 44 px on touch screens. Text scales to 200% without breaking. Colour is never the only signal: up and down also carry ▲ ▼, states also carry a word or icon. |
-| S7 | **Visual tests** | Each page is screenshotted automatically at 400, 1366, 2560 and 3840 px (the last at 200%), light and dark, and compared on every change. A test also fails on sideways scroll, overlap and clipped text. |
+| S7 | **Visual tests** | Each page is screenshotted automatically at 400, 768 and 1024 (a tablet upright and sideways, owner 31 Dec 2026), 1366, 2560 and 3840 px (the last at 200%), light and dark, and compared on every change. A test also fails on sideways scroll, overlap and clipped text. |
 | S8 | **Performance budget** | §8. Measured, not assumed. |
 | S9 | **Interaction rules** | The same gesture means the same thing everywhere (§9). |
 | S10 | **Decisions recorded** | Every design decision is written here, or in the chapter it belongs to, with the owner's reason and date. It is never re-decided without a recorded reversal. |
@@ -124,7 +124,7 @@ These are measured in the visual-test run and printed with the screenshots.
 ## 10 · Definition of done for any UI change
 
 1. Uses only tokens and existing components; any new component is added to the gallery and approved there.
-2. The visual tests pass at the four widths, in light and dark; no sideways scroll, overlap or clipped text. THUMB RULE (owner 16 Dec 2026): a person also checks the live page in light AND dark, phone AND laptop, before reporting done.
+2. The visual tests pass at the six widths of S7 (phone, tablet both ways, laptop, big monitor, TV), in light and dark; no sideways scroll, overlap or clipped text. THUMB RULE (owner 16 Dec 2026): a person also checks the live page in light AND dark, phone AND laptop, before reporting done.
 3. The contrast and keyboard checks pass.
 4. The performance budget is met.
 5. The decision and its reason are recorded here or in the chapter.

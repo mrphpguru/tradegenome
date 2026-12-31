@@ -667,6 +667,8 @@
   @media (max-width: 1499px) { header .feedinfo { display: none; } }
   @media (max-width: 1319px) { header .pill.replay, header .sep { display: none; } #days { max-width: 150px; } header .brand { height: 28px; } }
   @media (max-width: 1179px) { header.bar { flex-wrap: wrap; } }
+  /* a tablet's width (31 Dec 2026): the date picker finds every day and the ⓘ stood alone on a row of its own; without them the header is three rows, not five */
+  @media (min-width: 761px) and (max-width: 1023px) { header.bar { gap: 6px; } header.bar #days, header.bar > .info { display: none; } }
   @media (max-width: 760px) { header.bar { padding: 6px 12px; } #days { max-width: 130px; } }
   /* phone (opened over `tailscale serve`): one swipeable timeframe row, the chart fills the screen, the drawing tools
      run along the top of the chart instead of down its left edge */

@@ -125,7 +125,7 @@ These rules are enforced by tests. Breaking them fails CI.
 - **One Greeks calculator (owner 20 Dec 2026):** option price / IV / delta / Greeks only from `options/pricing.py` (Sentinel), `MarketData\Greeks\Black76` (Laravel) and `resources/js/option-payoff.js` (pages), settings in `config/option_rules.json › pricing`, kept equal by a cross-language test.
 
 **General**:
-- **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the four widths, owner-approved mockup first.
+- **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the six widths (tablet too), owner-approved mockup first.
 - **All repository queries scope by `user_id`** — single-tenant invariant.
 - **bcmath truncates, never rounds.** `2/3` at 4 dp is `0.6666` not `0.6667`. Tests assert truncation, not rounding.
 - **Livewire 3 component blades MUST have a single root element**, even when conditional rendering inside might produce nothing. Wrap in a stable `<div>` root or Livewire throws `RootTagMissingFromViewException`.

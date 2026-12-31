@@ -1,4 +1,4 @@
-"""DS2 · visual checks for every page (docs/DESIGN_SYSTEM.md S7, S8). Opens each page at four widths in both themes,
+"""DS2 · visual checks for every page (docs/DESIGN_SYSTEM.md S7, S8). Opens each page at six widths in both themes,
 saves a screenshot of each and reports: sideways scroll, a chart screen that scrolls, clipped / off-screen / overlapping
 text, contrast, page errors, and the budget (ready time, JS + CSS size).
 
@@ -21,8 +21,8 @@ from bots.tradegenome_sentinel import appmap, markets  # noqa: E402
 
 OUT = ROOT / "storage" / "design-check" / "latest"
 BASELINE = ROOT / "design" / "check-baseline.json"
-SIZES = [  # S7: phone, laptop, big monitor, 4K TV at 200% (the same CSS space as 1920 × 1080)
-    {"id": "400", "w": 400, "h": 860}, {"id": "1366", "w": 1366, "h": 768},
+SIZES = [  # S7: phone, tablet upright and sideways (owner 31 Dec 2026), laptop, big monitor, 4K TV at 200% (the same CSS space as 1920 × 1080)
+    {"id": "400", "w": 400, "h": 860}, {"id": "768", "w": 768, "h": 1024}, {"id": "1024", "w": 1024, "h": 768}, {"id": "1366", "w": 1366, "h": 768},
     {"id": "2560", "w": 2560, "h": 1440}, {"id": "3840@200", "w": 1920, "h": 1080}]
 THEMES = ["dark", "light"]
 BUDGET = {"ready_ms": 1500, "js_css_kb": 300}  # S8 (ready time is measured on this machine)

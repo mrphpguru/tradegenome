@@ -24,7 +24,7 @@ care of everything for that version.** Before work on the builder, paper, a Stor
 docs and `docs/memory/` updated as it works — not only at the end.** A capability added, changed, paused or retired
 changes its line here in the same commit; a fact a later session would have to ask again goes into memory the same
 turn. Before building, also walk `docs/SYSTEM_CODING.md` §2 "Definition of done".
-**THUMB RULE (owner, 16 Dec 2026): check every screen / chart change in light AND dark mode, on phone AND laptop, on the
+**THUMB RULE (owner, 16 Dec 2026): check every screen / chart change in light AND dark mode, on phone, tablet (768 × 1024 and 1024 × 768, owner 31 Dec 2026) AND laptop, on the
 live page, before reporting done; colours only from theme tokens** (SYSTEM_CODING §2 item 6). Memory `feedback-follow-start-here`.
 **THUMB RULE test like the owner (owner, 21 Dec 2026): a button he presses is tested the way he presses it (twice, page
 reopened, result shown) in a real browser on MySQL, not only in SQLite PHP tests: `tests/e2e/save_and_backtest.sh` on a

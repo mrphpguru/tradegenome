@@ -57,7 +57,7 @@ await page.click("a:text-is('Change version 3')");
 await page.waitForURL(/strategy-builder/);
 check(page.url().includes(`draft=${ids[2]}`), "Change version 3 opens that version in the builder");
 
-for (const theme of ["light", "dark"]) for (const width of [360, 390, 1366, 2560]) {
+for (const theme of ["light", "dark"]) for (const width of [360, 390, 768, 1024, 1366, 2560]) {
   await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]);
   await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme);
   await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });

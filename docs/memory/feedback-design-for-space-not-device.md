@@ -12,3 +12,7 @@ Never design a layout per device (laptop / 32 inch / TV). Owner, 20 Nov 2026: "s
 
 **Why:** the owner trades several instruments and wants TradingView-style split screens; mockup 90 v1–v3 wrongly designed per screen.
 **How to apply:** every UI change is checked against doc 90 before design; the phone is NOT untouchable: it follows the rule like every screen (it is the compact pane; keep its compactness, change it when the rule needs). Never write "phone unchanged/untouched" (owner, 20 Nov).
+
+31 Dec 2026, owner: "Our design always gets tested in phone laptop how it will go in tab". **Every screen or chart change is also opened at a
+tablet's sizes, 768 × 1024 and 1024 × 768**, light and dark, before it is reported: S7 in `docs/DESIGN_SYSTEM.md`, `design/check.py SIZES`,
+the widths in the browser journeys. A width between phone and laptop is where a control meant for the other layout is left dead (the story page's ◨).

@@ -41,7 +41,7 @@ const now = () => page.locator("#play-now").textContent();
 const sheet = async (s) => { for (let k = 0; k < 3 && await page.locator("#play-sheet").getAttribute("data-state") !== s; k++) await page.click("#ps-pull"); await page.waitForTimeout(150); };
 const clock = async () => (await now()).match(/\d\d:\d\d/)?.[0];
 const open = async (n) => { await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${stories[n].conf_ms}?market=nifty&run=${run}`); await page.waitForSelector("#lab-cover[hidden]", { state: "attached", timeout: 40000 }); await page.waitForTimeout(250); };
-const wide = async (what) => { for (const w of [360, 390, 1366, 2560]) { await page.setViewportSize({ width: w, height: w < 500 ? 844 : 900 }); await page.waitForTimeout(150);
+const wide = async (what) => { for (const w of [360, 390, 768, 1024, 1366, 2560]) { await page.setViewportSize({ width: w, height: w < 500 ? 844 : 900 }); await page.waitForTimeout(150);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: nothing sideways at ${w}`); if (w === 1366) await shot(`${what}-1366`); } await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500); };
 const inr = (t) => +t.replace("−", "-").replace(/[^\d.-]/g, "");
 
@@ -54,7 +54,7 @@ check(/^Sold [\d,]+ call$/.test(await page.locator("#pr0n").innerText()) && /Ent
 await shot("start");
 // owner 30 Dec 2026: the chart is the main thing; on a phone one row stands under it, the others one tap away
 await sheet("peek");
-for (const [w, h, most] of [[360, 691, 0.6], [390, 844, 0.65], [1366, 768, 0.45]]) for (const mode of ["dark", "light"]) {
+for (const [w, h, most] of [[360, 691, 0.6], [390, 844, 0.65], [768, 1024, 0.45], [1024, 768, 0.45], [1366, 768, 0.45]]) for (const mode of ["dark", "light"]) {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate((m) => { if (document.documentElement.dataset.theme !== m) window.tgTheme.toggle(); scrollTo(0, 0); }, mode); await page.waitForTimeout(400);
     const share = await page.evaluate(() => document.querySelector("#chartwrap").offsetHeight / innerHeight), rows = await page.locator(".tg-play-row:visible").count();
     check(share >= most && rows === (w < 500 ? 0 : 3), `${w}x${h} ${mode}: the chart has ${Math.round(share * 100)}% of the height, ${rows} row(s) under it`);

@@ -27,7 +27,7 @@ rule removes: **we design for space, never for a device.**
 | R10 | **Saved layouts by name**, e.g. "Morning · four metals" (4 markets, 15M) or "Gold MTF" (gold 3M · 15M · 1H · 1D), remembered on this device and openable from any device. |
 | R11 | **The "Wall" is a saved layout, not a design**: 4 panes, text Extra large, tools hidden. |
 | R12 | **Side panel and drawing tools push the panes, never cover them**, and close themselves when they would push a pane under 480 px. |
-| R13 | **The gate for every new screen or change:** screenshots at 400 px, 1366 px, 2560 px and 3840 px at 200% must all pass (no page scroll, no overlap, no clipped text) before it ships. A test does this. |
+| R13 | **The gate for every new screen or change:** screenshots at 400 px, 768 × 1024 and 1024 × 768 (a tablet, both ways: owner 31 Dec 2026), 1366 px, 2560 px and 3840 px at 200% must all pass (no page scroll, no overlap, no clipped text) before it ships. A test does this. |
 | R14 | **One stylesheet for the whole app.** Colours, type sizes (rem), spacing, the text-size setting, the pane looks and every shared piece (chips, buttons, panels) live in one file, `tg.css`. The chart page, the Strategies page, the home pages and the TradeGenome login pages all use it. A page may add only its own layout, never its own colours or sizes. |
 
 ## 2 · What this changes underneath

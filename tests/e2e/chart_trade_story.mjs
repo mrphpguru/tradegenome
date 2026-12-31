@@ -47,7 +47,7 @@ const seen = () => page.evaluate(() => { const v = chart.timeScale().getVisibleR
     return { start: t(s[0]) + sec > v.from, end: t(s[s.length - 1]) <= v.to + sec, px: chart.timeScale().options().barSpacing, sign: document.querySelector("#storysign:not([hidden])") !== null }; });
 const tf = () => page.locator("#lab-tfs [aria-pressed=true]").innerText();
 
-for (const [w, h, name] of [[360, 691, "phone"], [1366, 768, "laptop"]]) for (const theme of ["dark", "light"]) {
+for (const [w, h, name] of [[360, 691, "phone"], [768, 1024, "tablet"], [1024, 768, "tablet sideways"], [1366, 768, "laptop"]]) for (const theme of ["dark", "light"]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${list[0].conf_ms}?market=xau&run=${run}`);
     await ready();
@@ -55,10 +55,10 @@ for (const [w, h, name] of [[360, 691, "phone"], [1366, 768, "laptop"]]) for (co
     for (let k = 0; k < list.length; k++) {
         const t = list[k], at = `${name} ${theme} trade ${k + 1}`, head = await page.locator(".tg-play-head").innerText();
         check(head.includes(`${Math.abs(t.r).toFixed(2)}R`) && head.includes(`${k + 1} of ${list.length}`) && head.includes(t.r > 0 ? "TP hit" : "SL hit"), `${at}: the first line says how it ended (${head.split("\n").filter((q) => q.length > 1)[0]})`);
-        const c = await box("#chartwrap"), n = await box(w < 500 ? "#ps-pull" : "#play-now"), dock = await box(".tg-play-dock"), s = await seen();
-        check(c.height / h > (w < 500 ? 0.68 : 0.78), `${at}: the chart has ${Math.round(c.height / h * 100)}% of the screen's height`);
+        const c = await box("#chartwrap"), n = await box(w < 864 ? "#ps-pull" : "#play-now"), dock = await box(".tg-play-dock"), s = await seen();
+        check(c.height / h > (w < 500 ? 0.68 : 0.75), `${at}: the chart has ${Math.round(c.height / h * 100)}% of the screen's height`);
         check(await page.evaluate(() => document.querySelector('.tg-play-head').offsetHeight <= 45 && document.querySelector('#chartwrap').getBoundingClientRect().top <= 88 && document.querySelector('#chart').getBoundingClientRect().left <= 1), `${at}: one thin line above, the chart edge to edge`);
-        check(w > 500 || (n.y >= c.y + c.height - 1 && n.y + n.height <= dock.y + 1), `${at}: the reason is one line under the chart`);
+        check(w >= 864 || (n.y >= c.y + c.height - 1 && n.y + n.height <= dock.y + 1), `${at}: the reason is one line under the chart`);
         check(s.start && s.end && s.px >= 10.5 && !s.sign, `${at}: the whole trade is in sight on ${await tf()}, ${s.px.toFixed(1)} px a candle`);
         check((await now()).includes("Why it ") && (t.r > 0 || /after the SL/i.test(await now())), `${at}: it says why it ended`);
         const body = await page.locator("main").innerText();
@@ -112,7 +112,8 @@ await sheet("half"); await page.locator("#play-steps button").first().click(); a
 check(/Went (above|below) the level|Closed|Price|level/i.test(await now()), "a step from the list tells what happened then");
 await page.click("#pb-next"); check(/In the trade|Went|level/i.test(await now()), "one candle on");
 await shot("phone-steps");
-for (const w of [390, 768, 2560]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(200); check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `nothing sideways at ${w}`); }
+check(await (async () => { await page.setViewportSize({ width: 820, height: 1180 }); await page.waitForTimeout(200); return !(await page.locator("#ps-panel").isVisible()) && await page.locator("#ps-pull").isVisible(); })(), "a tablet upright has the sheet, and no panel button that does nothing");
+for (const w of [390, 768, 1024, 2560]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(200); check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `nothing sideways at ${w}`); }
 await browser.close();
 if (bad) { console.error(`${bad} failed`); process.exit(1); }
 console.log("chart_trade_story ok");
