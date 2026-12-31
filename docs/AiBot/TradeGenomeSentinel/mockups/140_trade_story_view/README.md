@@ -43,3 +43,10 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - One tap on the option rows, or on the Graph button beside the strategy, turns them into one graph for each option; one tap turns them back. The choice is remembered.
 - The graphs are the laptop's own leg rows (`legs.js`), on the same clock as the candles above: the option's price, where it was sold or bought, its stop, a cross where it was stopped. Green = that option earns, red = it loses.
 - The candles keep the biggest share (253 px of candles, 170 px of graphs at 360 x 700); more than two options scroll inside their own area.
+
+**31 Dec 2026, 17:42 IST** (owner: "It seems ok now complete the trading view. Treding view it will have today and running trade. M i right"). Trading holds the running trades and today's finished ones; an older one stands in Story.
+- A running trade stands first. The list shows running, "Finished today", and the strategies that wait with their next start.
+- A finished one shows its result after charges, every option with its closing time, and the next possible start.
+- No trade today: "No trade today" and one line for each strategy that waits. A market with a coach setup or a one-leg trade (gold) keeps its own view.
+- RSI 52/32 keeps the trade it closed today in the list until the day ends, as builder rules do (`coach/trades.py`).
+- The code that can go live holds Trading only: the phone Story and Analysis are the live ones, compared picture by picture. The three-screen code is commit `75b9c91e` on `claude/project-thread-uuzfp3`; take Story and Analysis from there when he gives his yes for them.
