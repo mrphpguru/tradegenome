@@ -5,7 +5,7 @@ understand what we did in few days". It summarises; the detail is in the dated l
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
-- **On main, not live (31 Dec 13:48 IST):** 116-3, a button per open trade under the candles (`viewer/static` only: `git pull`, no restart); waits for the owner's yes.
+- **31 Dec 14:00 IST: live at `91df4481`**: 116-3, a button per open trade under the candles of the NIFTY chart (owner 13:44 IST "Complete part 3"; `viewer/static` only, ff-merge, no restart). Checked: `/legs.js` has `lgopen`; NIFTY Trading view shows 2 buttons (RSI 52/32 v0.1 −₹3,891, v0.2) at 1366 and 390 px with no page error; gold has no rows, no error.
 - **31 Dec, checked 12:47 IST: live at `c90f8aef`**: the loader is now "ticks become the logo" (mockup 139), the same whole screen on every tap (page files only, no restarts).
 - **31 Dec, checked 12:08 IST: live at `26185c80`**: the one animated loader on every tap that waits (mockup 138); `npm run build`, `sentinel@home` restarted, no chart restart.
 - **31 Dec 08:14 IST: live at `549b6930`**: tablet faults fixed on the Story page, the strategy page, the top bar and the Sentinel chart header (page files only, no restarts). Tablet sizes are part of every design test now.
