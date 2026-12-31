@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from bots.tradegenome_sentinel.marks.structure import RESISTANCE, SUPPORT, structure_events, swing_points
 
-MOVE_KINDS = ("order_block", "supply_demand", "fib")  # zones left behind by a strong move, not by swings: only the first comeback counts
+MOVE_KINDS = ("order_block", "supply_demand", "fib", "fvg")  # zones left behind by a strong move, not by swings: only the first comeback counts
 KINDS = ("sr_zone", "equal_hl", "channel", *MOVE_KINDS)
 PULLBACKS = {"38_50": (0.382, 0.5), "50_62": (0.5, 0.618), "62_79": (0.618, 0.786)}  # the percentages of the charts' drawing tool
 MOVE_TARGETS = {"move_end": 0.0, "move_127": 0.272, "move_162": 0.618}  # how far past the move's end, as a part of the move
@@ -54,7 +54,8 @@ def zone_events(rows: list[tuple], kind: str, swing: int = 5, touches: int = 2, 
     atr = indicators.atr(hi, lo, cl, 14) if atr is None else atr
     sh, sl = swing_points(hi, lo, swing, last=True)
     found, value = {1: set(sh), -1: set(sl)}, {1: hi, -1: lo}
-    born = _order_blocks(rows, op, hi, lo, cl, atr, swing) if kind == "order_block" else _pauses(op, hi, lo, cl, atr, height_atr, move_atr) if kind == "supply_demand" else _moves(rows, op, hi, lo, cl, atr, swing, move_atr, part, near_atr) if kind == "fib" else {}
+    born = _order_blocks(rows, op, hi, lo, cl, atr, swing) if kind == "order_block" else _pauses(op, hi, lo, cl, atr, height_atr, move_atr) if kind == "supply_demand" \
+        else _moves(rows, op, hi, lo, cl, atr, swing, move_atr, part, near_atr) if kind == "fib" else _gaps(hi, lo, atr, min_width_atr) if kind == "fvg" else {}
     points: list[tuple] = []  # the confirmed swings of the last max_age candles
     zones, on, events, at = [], [], [], []
 
@@ -184,6 +185,21 @@ def _order_blocks(rows: list, op: list, hi: list, lo: list, cl: list, atr: list,
             continue
         seen.add((k, sg))
         out.setdefault(i, []).append({"edges": [_edge(SUPPORT if sg == 1 else RESISTANCE, lo[k], hi[k])], "touches": [], "from": k, "to": k, "ref": e["ref"], "ref_price": e["price"]})
+    return out
+
+
+def _gaps(hi: list, lo: list, atr: list, least: float) -> dict[int, list]:
+    """{the third candle: [fair value gap]} (poi-1, owner 31 Dec 2026: "POI … OB FVG"): the gap between the first candle's high
+    and the third one's low (a gap up, demand under the market) or the first one's low and the third one's high (a gap down,
+    supply over it), at least `least` x ATR tall; the same gap as the builder's FVG step (ir_eval.b_fvg)."""
+    out = {}
+    for i in range(2, len(hi)):
+        a = atr[i]
+        if a is None:
+            continue
+        for sg, low, top in ((1, hi[i - 2], lo[i]), (-1, hi[i], lo[i - 2])):
+            if top > low and top - low >= least * a:
+                out.setdefault(i, []).append({"edges": [_edge(SUPPORT if sg == 1 else RESISTANCE, low, top)], "touches": [], "from": i - 2, "to": i})
     return out
 
 

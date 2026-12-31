@@ -78,6 +78,7 @@ class MarkCatalog
             'lvl' => ($l = LevelRegistry::parse((string) $item)) !== null && $l[2] === null && LevelRegistry::valid((string) $item, $market, ['high', 'low']),
             'open', 'gap' => in_array($arg, self::entry($id)['param']['values'], true),
             'liq' => in_array($arg, self::entry($id)['param']['values'], true) && ($market === null || in_array($market, self::LIQ_MARKETS, true)),
+            'poi' => in_array($arg, self::entry($id)['param']['values'], true),
             'round' => is_numeric($arg) && (float) $arg > 0,
             'range' => (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/', $arg),
             default => false,
@@ -96,7 +97,7 @@ class MarkCatalog
         return match ($id) {
             'session' => SessionCatalog::namedWindow($arg)['name'] ?? $arg,
             'lvl' => preg_replace('/^the /', '', LevelRegistry::words($item)),
-            'open', 'gap', 'liq' => self::entry($id)['param']['words'][$arg] ?? $item,
+            'open', 'gap', 'liq', 'poi' => self::entry($id)['param']['words'][$arg] ?? $item,
             'round' => 'round numbers (every '.self::num($arg).')',
             'range' => 'the '.str_replace('-', '–', $arg).' range',
             default => $item,
@@ -152,7 +153,7 @@ class MarkCatalog
      *
      * @return list<array{title: string, main: array<string, string>, more: array<string, string>}>
      */
-    public static function levelGroups(?string $market): array
+    public static function levelGroups(?string $market, bool $zones = false): array
     {
         [$today, $earlier, $open, $round] = array_values(self::options($market));
         $picker = self::entry('level_events')['picker'];
@@ -166,6 +167,10 @@ class MarkCatalog
             $items = array_map(fn ($l) => ucfirst($l === 'previous trading day' ? 'previous day' : $l), $items);
             $main = array_intersect_key($items, array_flip($usual));
             $out[] = ['title' => $title, 'main' => count($main) > 1 ? $main : $items, 'more' => count($main) > 1 ? array_diff_key($items, $main) : []];
+        }
+        if ($zones) {  // poi-1 (owner 31 Dec 2026, "POI … OB FVG"): the level start only; a zone counts until price first comes back to it
+            $poi = self::entry('poi')['param'];
+            $out[] = ['title' => 'Untouched zones (POI), made before the start window', 'main' => array_map('ucfirst', array_intersect_key($poi['words'], array_flip($poi['values']))), 'more' => []];
         }
 
         return $out;

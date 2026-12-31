@@ -132,9 +132,11 @@ another timeframe = stop "atr_tf". "Skip it if the target (2R, 3R) can't be reac
 liquidity levels "liq:all" (or "liq:1h" / "liq:4h" for 1H / 4H highs and lows, "liq:pd" for the previous day's), earlier
 levels "lvl:prev_day", "lvl:prev_week", round numbers. When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
 (double top, liquidity above highs), a channel, an order block, a supply / demand zone or a Fibonacci pullback, the start is ONE "zone" step: "zone" =
-"sr_zone", "equal_hl", "channel", "order_block", "supply_demand" or "fib" (a Fibonacci pullback; "part" = "38_50", "50_62" or "62_79" of the last move, and the
+"sr_zone", "equal_hl", "channel", "order_block", "supply_demand", "fvg" (a fair value gap) or "fib" (a Fibonacci pullback; "part" = "38_50", "50_62" or "62_79" of the last move, and the
 target "kind" may then be "move_end", "move_127" or "move_162"); "what" =
-"bounce", "retest", "sweep" (a false break) or "break"; a stop beyond the zone is "at": "line". Being at one only confirms: "zone_side". A trend line or a trend by highs and lows that
+"bounce", "retest", "sweep" (a false break) or "break"; a stop beyond the zone is "at": "line". When the video takes "any untouched (not mitigated)
+POI or a level" (an order block or FVG made before the session, or a high / low), the start is ONE "level" step whose "items" add "poi:order_block"
+and / or "poi:fvg" to the levels, with "window": {{"session": "<id>"}} for the session it trades in. Being at one only confirms: "zone_side". A trend line or a trend by highs and lows that
 only says which side to trade is the check "trend_line_side" or "structure_side". Every check (role only_if: averages, RSI, ATR, a trend line's
 side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block": name, "params": {{...}}}}]}}], never in
 setup. Write EVERY param marked required, with its default when the video does not state it, and list those (touches, wicks or

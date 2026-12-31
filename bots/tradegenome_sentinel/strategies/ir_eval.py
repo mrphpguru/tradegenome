@@ -1289,6 +1289,8 @@ def _day_levels(D: Day, s: dict) -> list[dict]:
                 since = day0 if at0 == at1 or it == "lvl:prev_week" else begin  # Sunday evening is Monday's trading day: last week is over
                 add(it, levels.words(f"{it}.high").removeprefix("the "), at1["high"], structure.RESISTANCE, since)
                 add(it, levels.words(f"{it}.low").removeprefix("the "), at1["low"], structure.SUPPORT, since)
+        elif it.startswith("poi:"):  # zones, not one price: b_level adds them (_poi_events)
+            continue
         else:
             at = max(begin, day0)
             m = marks.value(it, D.f, market_of(D.ir), D.ir["tz"], at)
@@ -1364,8 +1366,49 @@ def b_level(D: Day, s: dict) -> bool:
     first of them in the window starts the trade its way; `line` = the level's price, `swing` = the far end of the move."""
     p, tf = s.get("params") or {}, _tf(s)
     rows, found, events = _level_day(D, s, tf)
-    return _event_start(D, s, tf, rows, {t: [e for e in es if e["kind"] == p.get("what", "break")] for t, es in events.items()},
+    want = p.get("what", "break")
+    events = {t: [e for e in es if e["kind"] == want] for t, es in events.items()}
+    if any(str(it).startswith("poi:") for it in p.get("items") or []):
+        found = list(found)
+        for t, es in _poi_events(D, s, tf, rows, found, want).items():
+            events[t] = sorted(events.get(t, []) + es, key=lambda e: e["level"])
+    return _event_start(D, s, tf, rows, events,
                         lambda e: {"line": e["price"], "swing": e["swing"], "level_name": found[e["level"]]["name"], "level_event": e})
+
+
+POI_NAMES = {"order_block": "order block", "fvg": "fair value gap"}
+
+
+def _poi_events(D: Day, s: dict, tf: int, rows: list, found: list, want: str) -> dict[int, list]:
+    """poi-1 (owner 31 Dec 2026: "take any not tap poi or high low of previous new york"): the level start's untouched zones.
+    Order blocks and fair value gaps of the Mark Library (marks/zones.zone_events) made before the step's window opens; each
+    counts on price's first comeback only, so one touched before the window is used up. Their events join the level events
+    as if each zone were one more level (appended to `found`)."""
+    import bisect
+    p = s.get("params") or {}
+    begin = D.window(s, tf)[0] if s.get("window") else D.day_start()
+    starts, out = [t for t, _, _ in rows], {}
+    for it in p.get("items") or []:
+        if not str(it).startswith("poi:"):
+            continue
+        kind = it[4:]
+        for t, _, info in _lib_day(D, "zone", {"zone": kind, "tf": _tf_name(tf).lower()}, tf):
+            if not info or not info.get("events"):
+                continue
+            k = bisect.bisect_left(starts, t)
+            if k >= len(starts) or starts[k] != t:
+                continue
+            of = info["of"]
+            for e in info["events"]:
+                z = of["zones"][e["zone"]]
+                if e["kind"] != want or of["times"][z["known"]] + tf * MIN > begin:
+                    continue
+                edge = z["edges"][e.get("edge", 0)]
+                found.append({"item": it, "name": f"{POI_NAMES[kind]} {edge['low']:g}–{edge['high']:g}", "price": e["price"], "side": edge["side"],
+                              "from_ms": of["times"][z["known"]], "from": 0})
+                out.setdefault(t, []).append({"kind": want, "side": e["side"], "i": k, "level": len(found) - 1, "price": e["price"],
+                                              "since": k, "swing": e["swing"], "poi": found[-1]})
+    return out
 
 
 def _event_start(D: Day, s: dict, tf: int, rows: list, events: dict, out) -> bool:
@@ -3050,8 +3093,9 @@ def _level_story(out: dict, D: Day, done: list, until: int, px) -> None:
             continue
         tf = _tf_of(D, s)
         rows, found, _ = _level_day(D, s, tf)
-        i, since, y, name, buy = e["i"], e["since"], e["price"], found[e["level"]]["name"], e["side"] == 1
-        used = found[e["level"]]
+        used = e.get("poi") or found[e["level"]]  # an untouched zone (poi-1) is not one of the day's levels
+        found = found + [used] if e.get("poi") else found
+        i, since, y, name, buy = e["i"], e["since"], e["price"], used["name"], e["side"] == 1
         _watched_levels(out, found, used, at, until, px)
         if since < i and e["kind"] != "sweep":
             t0, over = rows[since][0], used["side"] == 1
@@ -3121,7 +3165,8 @@ def _trend_line_story(out: dict, D: Day, done: list, px) -> None:
 
 ZONE_WORDS = {"sr_zone": ("a support zone", "a resistance zone"), "equal_hl": ("equal lows", "equal highs"),
               "channel": ("the lower line of a channel", "the upper line of a channel"),
-              "order_block": ("an order block under the market", "an order block over the market"), "supply_demand": ("a demand zone", "a supply zone"), "fib": ("the pullback of the last move up", "the pullback of the last move down")}
+              "order_block": ("an order block under the market", "an order block over the market"), "supply_demand": ("a demand zone", "a supply zone"), "fib": ("the pullback of the last move up", "the pullback of the last move down"),
+              "fvg": ("a fair value gap under the market", "a fair value gap over the market")}
 
 
 def _given_back(z: dict) -> str:
@@ -3207,7 +3252,8 @@ def _zone_story(out: dict, D: Day, done: list, until: int, px) -> None:
         else:
             label = {"sr_zone": "Support zone" if edge["side"] == structure.SUPPORT else "Resistance zone",
                      "equal_hl": "Equal lows" if edge["side"] == structure.SUPPORT else "Equal highs", "order_block": "Order block",
-                     "supply_demand": "Demand zone" if edge["side"] == structure.SUPPORT else "Supply zone", "fib": z.get("move") and f"{_given_back(z)} pullback"}[kind]
+                     "supply_demand": "Demand zone" if edge["side"] == structure.SUPPORT else "Supply zone", "fib": z.get("move") and f"{_given_back(z)} pullback",
+                         "fvg": "Fair value gap"}[kind]
             out["boxes"].append({"from_ms": times[old], "to_ms": until, "show_ms": known, "high": high, "low": low, "label": label, "tip": f"{label} {px(low)} to {px(high)}" + (f", {e['touches']} touches" if e["touches"] else "")})
         side = "above" if buy else "below"
         said, mark, word = {"bounce": (f"touched {where}, and turned away", "confirm", "touched, turned"), "sweep": (f"went past {where}, and closed back {side}", "confirm", f"closed back {side}"),

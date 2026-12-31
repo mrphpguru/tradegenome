@@ -114,7 +114,7 @@ def test_the_story_draws_the_zone_and_counts_its_touches(gold, library, zone, wh
         names = [s["step"] for s in st["steps"]]
         assert sum(n.startswith("Touch ") for n in names) == min(6, e["touches"]) and moved == (not e["touches"])
         assert ("Strong move" in names) == (moved and zone != "fib") and ("Move ends" in names) == (zone == "fib") == any(ln["label"].startswith("Last move") for ln in st["lines"])
-        drawn = [ln for ln in st["lines"] if ln["label"].startswith("Channel")] if zone == "channel" else [b for b in st["boxes"] if b["label"].split()[0] in ("Support", "Resistance", "Equal", "Order", "Demand", "Supply", "50")]
+        drawn = [ln for ln in st["lines"] if ln["label"].startswith("Channel")] if zone == "channel" else [b for b in st["boxes"] if b["label"].split()[0] in ("Support", "Resistance", "Equal", "Order", "Demand", "Supply", "50", "Fair")]
         assert len(drawn) == (2 if zone == "channel" else 1) and all(d["show_ms"] == known <= x["conf_ms"] for d in drawn)
         assert ("broken" in " ".join(names).lower()) == (what == "retest")
         assert st["candles"][0]["ms"] == x["conf_ms"] - 15 * MIN and st["candles"][0]["label"].startswith("Buy: " if side(x) == 1 else "Sell: ")

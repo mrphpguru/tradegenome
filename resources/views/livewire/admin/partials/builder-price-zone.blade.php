@@ -7,14 +7,14 @@
     $zone = $p['zone'] ?? $def['zone']['default'];
     $words = $vocabularyAll['timeframe_words'];
     $pill = fn (string $k) => ['path' => 'ir.setup.0.params.'.$k, 'spec' => $def[$k], 'only' => null, 'tfWords' => $words];
-    $move = in_array($zone, ['order_block', 'supply_demand', 'fib'], true);  // zones a strong move left behind: the box marks the candles that made them
+    $move = in_array($zone, ['order_block', 'supply_demand', 'fib', 'fvg'], true);  // zones a strong move left behind: the box marks the candles that made them
     // the picture: closes of a made-up move that made the zone, then what price does at it; the zone lies over the market, except for
     // a bounce, a retest and a channel's bounce, drawn at a low
     $low = $move ? $what !== 'break' && $what !== 'retest' : $what === 'bounce' && $zone !== 'equal_hl';
     if ($move) {  // drawn as a demand zone under the market; turned over for the two ways that go up through a supply zone
-        [$from, $to, $band] = ['order_block' => [5, 5, [42, 52]], 'supply_demand' => [4, 7, [43, 55]], 'fib' => [12, 12, [44, 53]]][$zone];
+        [$from, $to, $band] = ['order_block' => [5, 5, [42, 52]], 'supply_demand' => [4, 7, [43, 55]], 'fib' => [12, 12, [44, 53]], 'fvg' => [5, 7, [48, 58]]][$zone];
         $made = match ($zone) {
-            'order_block' => [74, 68, 62, 56, 50, 44, 60, 76, 88, 84, 94, 102, 96, 88, 80, 72],
+            'order_block', 'fvg' => [74, 68, 62, 56, 50, 44, 60, 76, 88, 84, 94, 102, 96, 88, 80, 72],
             'supply_demand' => [84, 76, 66, 56, 48, 51, 47, 50, 66, 84, 98, 94, 102, 92, 82, 72],
             default => [30, 22, 14, 24, 36, 32, 46, 58, 54, 66, 78, 74, 90, 84, 78, 71],
         };

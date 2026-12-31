@@ -20,7 +20,17 @@
 <div class="tg-st-line">
     <span>When price</span>@include('livewire.admin.partials.builder-pill', $pill('what'))<span>a level, on</span>@include('livewire.admin.partials.builder-pill', $pill('tf'))<span>candles</span>
 </div>
-@include('livewire.admin.partials.builder-levels')
+@include('livewire.admin.partials.builder-levels', ['withPoi' => true])
+@php $win = $ir['setup'][0]['window']['session'] ?? ''; @endphp
+<div class="tg-st-line">
+    <label for="st-level-win">Only during</label>
+    <select id="st-level-win" class="tg-st-pill" x-on:change="$wire.startWindow($event.target.value)">
+        <option value="" @selected($win === '')>the whole day</option>
+        @foreach (\App\Domain\MarketData\Sessions\SessionCatalog::namedWindows($ir['market'] ?? null) as $w)
+            <option value="{{ $w['id'] }}" @selected($win === $w['id'])>{{ $w['name'] }} @php $c = \App\Domain\MarketData\Sessions\SessionCatalog::clock(['session' => $w['id']], 'Asia/Kolkata'); @endphp({{ $c['from'] }}–{{ $c['to'] }} IST)</option>
+        @endforeach
+    </select>
+</div>
 @if ($what !== 'bounce')
     <div x-data="{ more: false }">
         <button type="button" class="tg-st-add" x-on:click="more = ! more" :aria-expanded="more" x-text="more ? '− Fewer settings' : '+ More settings'">+ More settings</button>

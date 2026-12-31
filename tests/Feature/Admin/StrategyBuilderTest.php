@@ -376,6 +376,22 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame([], array_values(array_filter($errors, fn ($e) => str_contains($e, 'ways[0]'))), implode(' | ', $errors));
     }
 
+    public function test_a_level_start_takes_untouched_zones_and_a_session_window(): void
+    {
+        // owner 31 Dec 2026: "take any not tap poi or high low of previous new york", "OB FVG", "trade will start when asian session start"
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'level')->assertSee('Untouched zones (POI)')->assertSee('Only during');
+        foreach (['lvl:prev:ny_0830_1530', 'poi:order_block', 'poi:fvg'] as $it) {
+            $b->call('toggleChoice', 'ir.setup.0.params.items', $it);
+        }
+        $b->call('startWindow', 'asia')->assertSet('ir.setup.0.window', ['session' => 'asia']);
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+        $b->call('startWindow', '')->assertSet('ir.setup.0.window', ['from' => '00:00', 'to' => '23:59']);
+        $this->assertFalse(MarkCatalog::valid('poi:supply', 'xau'));
+        $this->assertArrayNotHasKey('poi:fvg', collect(MarkCatalog::levelGroups('xau'))->flatMap(fn ($g) => $g['main'] + $g['more'])->all());
+    }
+
     public function test_the_room_check_ticks_sentinels_liquidity_levels(): void
     {
         // room-1 (owner 29 Dec 2026): "Room to the next level" with Sentinel's liquidity levels in its tick list

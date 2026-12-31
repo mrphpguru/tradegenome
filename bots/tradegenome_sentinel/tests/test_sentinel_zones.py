@@ -121,7 +121,7 @@ def test_with_the_library_s_settings_nothing_is_redrawn_and_the_mirror_market_gi
         assert sorted((e["kind"], -e["side"], e["i"], round(-e["price"], 6)) for e in back["events"]) == sorted((e["kind"], e["side"], e["i"], round(e["price"], 6)) for e in full["events"])
         for z in full["zones"]:
             if kind in zones.MOVE_KINDS:  # made by its candles, used up by price's first comeback
-                assert not z["touches"] and z["from"] <= z["to"] < z["known"]
+                assert not z["touches"] and z["from"] <= z["to"] and (z["to"] < z["known"] or kind == "fvg" and z["to"] == z["known"])  # a gap is known as its third candle closes
                 assert sum(e["kind"] in ("bounce", "sweep") for e in full["events"] if e["zone"] == z["id"]) <= 1
                 continue
             assert len([t for t in z["touches"] if t[0] <= z["known"] - kw["swing"]]) >= kw["touches"]

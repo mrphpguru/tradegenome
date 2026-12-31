@@ -7,7 +7,7 @@
 <div class="tg-st-line" id="p-ir-setup-0-params-items" tabindex="-1">
     <span><b>Which levels count?</b> Tap the ones you want{{ $full ? ' ('.$most.' at most)' : '' }}. Any one of them can start the trade.</span>
 </div>
-@foreach (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::levelGroups($ir['market'] ?? null) as $g)
+@foreach (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::levelGroups($ir['market'] ?? null, ($withPoi ?? false) === true) as $g)
     <div class="tg-st-chips tg-st-levels" role="group" aria-label="{{ $g['title'] }}" x-data="{ more: false }">
         <span>{{ $g['title'] }}</span>
         @foreach ($g['main'] + $g['more'] as $item => $label)

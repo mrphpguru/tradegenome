@@ -127,3 +127,29 @@ def test_a_stop_can_take_the_nearer_level_as_a_big_breakout_candle_does(gold):  
         moved += want != old
     assert moved, "some signal candles reach past the level"
     assert ir_eval.coverage(near) == []
+
+
+def test_untouched_zones_start_a_level_trade_once_and_only_if_made_before_the_window(gold):  # noqa: F811
+    """poi-1 (owner 31 Dec 2026: "take any not tap poi or high low of previous new york", "OB FVG"): order blocks and fair value
+    gaps join the level start's items; a zone counts on price's first comeback only, and only when it was made before the
+    step's window opened."""
+    win = {"from": "08:00", "to": "20:00"}
+    ir = rule("bounce", items=("poi:order_block", "poi:fvg"))
+    ir["setup"][0]["window"] = win
+    assert ir_eval.coverage(ir) == []
+    got = trades(gold, ir)
+    assert got
+    seen = set()
+    for x in got:
+        d = datetime.fromtimestamp(x["conf_ms"] / 1000, UTC).date()
+        D, _, _ = ir_eval._story_day(ir, gold, d, x["conf_ms"])
+        e = D.out["s"]["level_event"]
+        assert e["poi"]["item"] in ("poi:order_block", "poi:fvg") and e["poi"]["name"].split(" ")[0] in ("order", "fair")
+        begin = D.window(ir["setup"][0], 15)[0]
+        assert e["poi"]["from_ms"] + 15 * MIN <= begin, "made before the window opened"
+        key = (e["poi"]["name"], e["poi"]["from_ms"])
+        assert key not in seen, "a zone is used once"
+        seen.add(key)
+    both = rule("bounce", items=(DAY, "poi:order_block"))
+    both["setup"][0]["window"] = win
+    assert len(trades(gold, both)) >= len(trades(gold, rule("bounce", items=(DAY,)) | {"setup": [{**rule("bounce", items=(DAY,))["setup"][0], "window": win}]}))

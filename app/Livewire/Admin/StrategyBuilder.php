@@ -1114,6 +1114,20 @@ class StrategyBuilder extends Component
         $this->normalize();
     }
 
+    /**
+     * A price action start only inside one session of the catalog (owner 31 Dec 2026: "trade will start when asian session
+     * start"), in that session's own city clock; '' = the whole day again.
+     */
+    public function startWindow(string $session): void
+    {
+        if (! isset($this->ir['setup'][0])) {
+            return;
+        }
+        $ok = collect(SessionCatalog::namedWindows($this->ir['market'] ?? null))->firstWhere('id', $session);
+        $this->ir['setup'][0]['window'] = $ok ? ['session' => $session] : ['from' => '00:00', 'to' => '23:59'];
+        $this->normalize();
+    }
+
     /** The days pill: a preset (Mon–Fri, every day) or one weekday. */
     public function setDays(string $preset): void
     {

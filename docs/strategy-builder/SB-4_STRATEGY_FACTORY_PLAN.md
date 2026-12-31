@@ -556,3 +556,5 @@ AI read prompt (`publiclab/draft.py`) names all three. Saved rules trade the sam
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs
 backtest drift (grade cards) · parity failures (must be 0) · T40 CPU per added strategy (speed rule).
+
+31 Dec 2026 (poi-1): the Level start takes untouched order blocks and fair value gaps as items (`poi:order_block`, `poi:fvg`): zones made before the step's window opens, each counting on price's first comeback only (a touch before the window uses it up); with a session window ("Only during") this is the owner's "when Asia opens, trade the first reaction at any untouched POI or the previous New York high or low".

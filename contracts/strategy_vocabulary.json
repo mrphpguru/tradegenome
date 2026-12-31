@@ -1829,7 +1829,8 @@
             "channel",
             "order_block",
             "supply_demand",
-            "fib"
+            "fib",
+            "fvg"
           ],
           "default": "sr_zone",
           "required": true,
@@ -1839,7 +1840,8 @@
             "channel": "a channel edge",
             "order_block": "an order block",
             "supply_demand": "a supply or demand zone",
-            "fib": "a Fibonacci pullback"
+            "fib": "a Fibonacci pullback",
+            "fvg": "a fair value gap"
           },
           "labels": {
             "sr_zone": "support or resistance zone",
@@ -1847,7 +1849,8 @@
             "channel": "channel edge",
             "order_block": "order block",
             "supply_demand": "supply or demand zone",
-            "fib": "Fibonacci pullback"
+            "fib": "Fibonacci pullback",
+            "fvg": "fair value gap"
           },
           "plain": {
             "sr_zone": {
@@ -1888,6 +1891,12 @@
               "sentences": {
                 "bounce": "price gives back {part} of the last move up and a {tf} candle closes back above that zone, to buy; or gives back {part} of the last move down and closes back below it, to sell"
               }
+            },
+            "fvg": {
+              "label": "fair value gap",
+              "under": "a fair value gap under it",
+              "over": "a fair value gap over it",
+              "means": "the gap a strong candle leaves between the candles before and after it; only price's first comeback counts"
             }
           }
         },
@@ -2728,7 +2737,8 @@
             "channel",
             "order_block",
             "supply_demand",
-            "fib"
+            "fib",
+            "fvg"
           ],
           "default": "sr_zone",
           "required": true,
@@ -2738,7 +2748,8 @@
             "channel": "a channel edge",
             "order_block": "an order block",
             "supply_demand": "a supply or demand zone",
-            "fib": "a Fibonacci pullback (50 to 61.8%)"
+            "fib": "a Fibonacci pullback (50 to 61.8%)",
+            "fvg": "a fair value gap"
           },
           "labels": {
             "sr_zone": "a support or resistance zone",
@@ -2746,7 +2757,8 @@
             "channel": "a channel edge",
             "order_block": "an order block",
             "supply_demand": "a supply or demand zone",
-            "fib": "a Fibonacci pullback (50 to 61.8%)"
+            "fib": "a Fibonacci pullback (50 to 61.8%)",
+            "fvg": "a fair value gap"
           }
         },
         "side": {
