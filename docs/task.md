@@ -10,7 +10,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 - **Builder = workshop, Sentinel = the job** (owner, 29 Dec): rule written, Sentinel doc 116. Its §5 (chart leg rows, Sentinel's own Story, Pause / Stop in Sentinel) is split: drawing 137 is approved (29 Dec, 15:50 IST) and item 116-1 (the chart) is BUILT on main 2026-12-29 16:19 IST, not live, waits for his yes to deploy; 116-2 to 116-8 wait for his yes one by one.
 - **Two Claude accounts, two jobs** (owner, 29 Dec): mrphpguru = strategy builder and the only one that edits `strategies/ir_eval.py`; dev1 = doc 116, in its own git worktree. Rules: memory `two-accounts-split`.
 - **116-2 Sentinel's own Story job LIVE 30 Dec 13:22 IST** (`sentinel@stories`, TODO 116-2).
-- **Drawing 140 (Trading view as one story, phone) WAITS for the owner**: `mockups/140_trade_story_view/`, no code before his yes.
+- **Drawing 140 (Analysis, Trading, Story: one question each, phone) WAITS for the owner**: `mockups/140_trade_story_view/`, no code before his yes.
 - **116-3 phone clean-up LIVE 31 Dec about 15:00 IST** (`22a1bd18`; owner's picture 14:48). RSI 52/32 v0.2's money still needs his NIFTY chart restart; then check `/api/rsi5232/now`.
 - **116-3 switch between open trades LIVE 31 Dec 13:53 IST** (`91df4481`, no restart). Next in doc 116: 116-4 Pause and Stop, a drawing first, only after the owner's yes.
 - **116-1 leg rows LIVE 29 Dec 18:31 IST (2b3e728a)**; the charts show them after the owner's "Sentinel charts" press. Not live yet: 3446e1b7, 31b98acd, dea25e96 (see `RECENT_WORK.md` §1).

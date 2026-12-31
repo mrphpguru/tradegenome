@@ -1,16 +1,14 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trading view as one story</title>
-<meta name="claude:search" content="Clickable drawing of a phone trading screen for an open option trade. One strategy picker, the money, one sentence that says why, clean candles, a strip that shows what ends the trade, and a pull-up story. Also a straddle example.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three screens, one question each</title>
+<meta name="claude:search" content="Clickable drawing of three phone screens for one option trade: Analysis shows the market, Trading shows what matters now, Story replays what happened step by step. Also Trading with no open trade and a straddle.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="page.css"></head><body><div class="wrap">
-<header class="top"><h1>Trading view as one story</h1><p>This is a drawing, nothing is built. Tap the strategy name, the lines, the numbers on the candles and the Story bar. Your RSI trade is drawn from your 3:11 PM picture, so its candles and RSI line are close, not exact.</p></header>
-<div class="try" role="group" aria-label="What to look at"><button data-k="rsi" id="t1">Your RSI trade</button><button data-k="straddle" id="t2">A straddle, 28 Dec</button><button id="lev">Day levels</button></div>
+<header class="top"><h1>Three screens, one question each</h1><p>This is a drawing, nothing is built. Tap Analysis, Story and Trading on the phone, or the buttons here.</p></header>
+<div class="try" role="group" aria-label="What to look at"><button data-k="rsi" data-v="trading" id="t1">Trading</button><button data-k="rsi" data-v="story" id="t2">Story</button><button data-k="rsi" data-v="analysis" id="t3">Analysis</button><button data-k="idle" data-v="trading" id="t4">Trading, no trade open</button><button data-k="straddle" data-v="trading" id="t5">Trading, straddle</button></div>
 <div class="phone"><div id="screen"></div></div>
-<div class="txt"><h2>What changed</h2><dl>
-<div><dt>One strategy button</dt><dd>It opens the list of open and closed trades. The two boxes and “All” are gone.</dd></div>
-<div><dt>One number and one sentence</dt><dd>Your money now, and why it is so, in plain words.</dd></div>
-<div><dt>One line on the candles</dt><dd>It is where NIFTY stood when the trade began. The shaded part shows whether the move since then helps or hurts you.</dd></div>
-<div><dt>What ends the trade</dt><dd>The strip under the candles shows it: RSI with its exit line, or your money with its two limits.</dd></div>
-<div><dt>Both options, always in view</dt><dd>What was sold or bought, the price then and now, and what each one made.</dd></div>
-<div><dt>Yesterday’s and opening levels are off</dt><dd>Those are the lines you circled. They stay in Analysis, and one switch in ⚙ brings them back here.</dd></div>
+<div class="txt"><h2>What each screen is for</h2><dl>
+<div data-for="analysis"><dt>Analysis: what is NIFTY doing?</dt><dd>Trend and price levels. Never a trade, never your money.</dd></div>
+<div data-for="trading"><dt>Trading: do I have to do anything now?</dt><dd>Your money now, what ends or starts the trade, the next check. Never what happened earlier.</dd></div>
+<div data-for="story"><dt>Story: what happened, and why?</dt><dd>One trade from its first minute, step by step on the candles. You can play it again. Never a button to act.</dd></div>
+<p>Your RSI trade is drawn from your 3:11 PM picture. Its candles and RSI line are close, not exact. The straddle is the real one of 28 Dec at 10:03 AM.</p>
 </dl></div></div>
 <script src="data.js"></script><script src="app.js"></script></body></html>

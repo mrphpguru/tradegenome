@@ -1,15 +1,19 @@
-# 140 · Trading view as one story (phone)
+# 140 · Three screens, one question each (phone)
 
-Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKSU (private). **WAITS for the owner: do not build.** His RSI trade is read from his 15:11 IST picture (approximate); real prices were asked of the T40. Prices (`data.js`) are never in git; `mk.py` makes them from the files in the project folder `trade-view-140/`.
+Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKSU (private). **WAITS for the owner: do not build.** His RSI trade is read from his pictures of 31 Dec (candles and RSI line approximate); the straddle is the real one of 28 Dec. Prices (`data.js`) are never in git; the makers `mk.py` / `mkp.py` and the numbers are in the project folder `trade-view-140-draw/`.
 
-**His words, 31 Dec 2026, 15:16 IST** (two pictures of the live NIFTY Trading view): "1st circle what is those line not clear. And 2 nd circle Space not properly utilized. Like what is your money if not displaying any thing why there. When we can select strategy from then why 2 box and all. In 2nd pic nothing is clear, The 2nd Circle what it try to say no one can understand. You have to think in deep so that anyone can understand what is going one and easy to understand story".
+**His words, 31 Dec 2026**
+- 15:16 IST (two pictures of the live Trading view): "1st circle what is those line not clear. And 2 nd circle Space not properly utilized. Like what is your money if not displaying any thing why there. When we can select strategy from then why 2 box and all. In 2nd pic nothing is clear, The 2nd Circle what it try to say no one can understand. You have to think in deep so that anyone can understand what is going one and easy to understand story".
+- 15:42 IST (first version, which mixed Story into Trading): "Is this a trading screen or story screen or analysis screen. Now everything is confused between the purpose of these 3 screen".
 
-- **One strategy button** with the list of open and closed trades. The boxes per trade (116-3) and "All" go.
-- **One number, one sentence:** the money now and why, in plain words.
-- **One line on the candles:** where NIFTY stood when the trade began; the move since then is shaded green (helps) or red (hurts). A strike is drawn only when it is on the chart. No strike chips at the edges, no "selected" arrow.
-- **The strip under the candles shows what ends the trade**, on the candles' clock: RSI with its exit line, or the money with its loss and profit limits.
-- **Both legs always in view:** sold / bought, price then and now, money. No leg tabs.
-- **Yesterday's and opening levels are off** in Trading while a trade is open (they stay in Analysis); one switch in the settings brings them back.
-- **Story** pulls up: how it began, each step, now, what can end it, money day by day.
+| Screen | Its one question | Shows | Never shows |
+|---|---|---|---|
+| Analysis | What is the market doing? | One sentence on the trend, candles, day levels named in a list with their distance | A trade, his money |
+| Trading | Do I have to do anything now? | One strategy button, money now, the answer in words, what ends it, both options now, next check | What happened earlier: no steps, no "trade began" line |
+| Story | What happened, and why? | Where the trade began, the move since then, numbered steps, play again | A button to act |
 
-**To keep when building:** the drawing leaves the bias strip out of this view (told to him); version 0.2 stands in the list too; money day by day in the Story needs real prices; 360 x 700 is the real height; nothing covers the candles; no advice words.
+- **Trading with no trade open** says what the strategy waits for and shows how near it is.
+- **The strategy button** lists open and closed trades; the boxes per trade (116-3), "All" and the leg tabs go. A closed trade opens in Story.
+- **A strike** is drawn only when it is on the chart. **Names of levels** stand in the list, never on the candles; prices stand on the price axis.
+
+**To keep when building:** version 0.2 stands in the list too; money day by day in the Story needs real prices; 360 x 700 is the real height; nothing covers the candles; no advice words; reuse `legs.js`, `story.js` and `app.js`.
