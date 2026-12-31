@@ -1915,4 +1915,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - LIVE 31 Dec 06:59 IST (`d03d8b15`, npm build + view:clear, no restarts; all three pressed live on drafts 70 and 79, phone + laptop).
   - Fixed on the way: `StrategyTestRunsTest` failed on main (an imported gold rule now carries a trade size, so its result is in rupees); the expectation was old.
   - Looked first: START_HERE, SB-5, mockups 115 / 125 / 133, `PaperRecord`, `auto/legs_run.py`; Sentinel › Strategies keeps its own view of paper (memory `one-sentinel`), this only reads the same record.
-- [x] 2026-12-31 07:15 IST (story page thread) The chosen stage name (Backtest / Paper / Live) has no box any more, only bold with an underline (owner 07:09 IST: "Remove the box look"). Looked first: `rule-draft.blade.php`. Page files only.
+- [x] 2026-12-31 07:15 IST (story page thread) The chosen stage name (Backtest / Paper / Live) has no box any more, only bold with an underline (owner 07:09 IST: "Remove the box look"). LIVE 31 Dec 07:10 IST (`aebde4bb`). Looked first: `rule-draft.blade.php`. Page files only.

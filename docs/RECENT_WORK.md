@@ -5,6 +5,7 @@ understand what we did in few days". It summarises; the detail is in the dated l
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
+- **31 Dec 07:10 IST: live at `aebde4bb`**: the chosen stage name on a strategy's screen has no box (page file only).
 - **31 Dec 06:59 IST: live at `d03d8b15`**: Backtest, Paper and Live each show the full numbers on a strategy's screen (page files only, no restarts).
 - **30 Dec 23:54 IST: live at `16fde996`**: a pull-up sheet under the chart on the trade Story page (page files only, no restarts).
 - **30 Dec 23:33 IST: live at `3f65e08c`**: the trade Story page takes the whole screen (page files only, no restarts).
