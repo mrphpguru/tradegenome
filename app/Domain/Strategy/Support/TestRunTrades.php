@@ -4,6 +4,7 @@ namespace App\Domain\Strategy\Support;
 
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\StrategyCompiler\Blocks\PerpRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -18,7 +19,8 @@ final class TestRunTrades
     private const ENDS = ['target' => 'Target', 'stop' => 'Stop', 'time' => 'Time exit', 'session_end' => 'Time exit', 'eod' => 'Day end',
         'open_min' => 'Open long enough', 'flip' => 'Signal flipped', 'profit_inr' => 'Profit reached', 'loss_inr' => 'Loss reached',
         'profit_pct_of_premium' => 'Profit reached', 'loss_pct_of_premium' => 'Loss reached', 'lock_inr' => 'Profit lock', 'lock_pct_of_premium' => 'Profit lock',
-        'leg_stops' => 'Leg stops', 'leg_close' => 'Leg stop closed all', 'legs_done' => 'Every leg closed', 'before_expiry_days' => 'Before expiry', 'expiry' => 'Expiry'];
+        'leg_stops' => 'Leg stops', 'leg_close' => 'Leg stop closed all', 'legs_done' => 'Every leg closed', 'before_expiry_days' => 'Before expiry', 'expiry' => 'Expiry',
+        'taken_back' => 'Taken back', 'closed' => 'Closed by the rule'];
 
     /** A run's full result as Sentinel wrote it. */
     public static function file(int $runId): string
@@ -101,9 +103,19 @@ final class TestRunTrades
     /** @return list<array{when: string, side: string, entry: mixed, stop: mixed, exit: mixed, ended: string, r: ?float, inr: ?float, story: ?string}> */
     public static function rows(StrategyTestRun $run): array
     {
-        $what = self::positionName($run);
+        return self::shape(self::raw($run), $run->version, (string) $run->market, $run->id);
+    }
 
-        return collect(self::raw($run))->map(function ($t) use ($run, $what) {
+    /**
+     * Raw trades as Sentinel wrote them (a test's, the paper record's, a live leg trade's) → the rows every page shows.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function shape(array $raw, ?StrategyVersion $version, string $market, ?int $run = null): array
+    {
+        $what = self::positionName($version);
+
+        return collect($raw)->map(function ($t) use ($version, $market, $run, $what) {
                 $kind = (string) ($t['position_exit'] ?? $t['exit_kind'] ?? '');
 
                 return [
@@ -124,16 +136,16 @@ final class TestRunTrades
                     'margin' => isset($t['margin_inr']) ? (float) $t['margin_inr'] : null,
                     'gap' => isset($t['check_gap_min']) ? (int) $t['check_gap_min'] : null,
                     // made by Sentinel's builder job, not a chart viewer (speed rule; owner 24 Dec 2026)
-                    'story' => isset($t['conf_ms']) ? ['path' => route('system.builder-story', ['version' => $run->strategy_version_id,
-                        'conf' => (int) $t['conf_ms'], 'market' => $run->market, 'run' => $run->id], false), 'port' => null] : null,
+                    'story' => isset($t['conf_ms']) ? ['path' => route('system.builder-story', array_filter(['version' => $version?->id,
+                        'conf' => (int) $t['conf_ms'], 'market' => $market, 'run' => $run]), false), 'port' => null] : null,
                 ];
             })->all();
     }
 
     /** A rule with option legs: its position's name (the template, e.g. "Short straddle"), else "Options (2 legs)"; null for chart rules. */
-    private static function positionName(StrategyTestRun $run): ?string
+    private static function positionName(?StrategyVersion $version): ?string
     {
-        $pos = $run->version?->ir['position'] ?? null;
+        $pos = $version?->ir['position'] ?? null;
         if (! is_array($pos) || ($pos['instrument'] ?? 'chart') === 'chart') {
             return null;
         }

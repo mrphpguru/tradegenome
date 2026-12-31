@@ -41,21 +41,44 @@
         <ol class="grid grid-cols-5 gap-1.5" aria-label="Stage">
             @foreach ($stepNames as $i => $name)
                 @php $n = $i + 1; $isDone = $n <= $stage && ! ($n === 1 && $open); $isNow = $open ? $n === 1 : $n === $stage + 1; @endphp
-                <li class="border-t-4 pt-1 text-xs {{ $isDone ? 'border-emerald-600 font-medium text-emerald-700' : ($isNow ? 'border-primary-600 font-medium text-primary-700' : 'border-slate-300 text-slate-500') }}" @if ($isNow) aria-current="step" @endif>{{ $name }}@if ($isDone)<span class="sr-only"> done</span>@endif</li>
+                <li class="border-t-4 pt-1 text-xs {{ $isDone ? 'border-emerald-600 font-medium text-emerald-700' : ($isNow ? 'border-primary-600 font-medium text-primary-700' : 'border-slate-300 text-slate-500') }}" @if ($isNow) aria-current="step" @endif>@if ($numbers && $n >= 3)<button type="button" wire:click="showStage('{{ $key = strtolower($name) }}')" aria-pressed="{{ $shownStage === $key ? 'true' : 'false' }}" title="The numbers of {{ $n === 3 ? 'the backtest' : ($n === 4 ? 'the paper trades' : 'the live trades') }}" class="-mx-0.5 flex min-h-11 w-full items-center rounded-lg px-1.5 text-left {{ $shownStage === $key ? 'bg-white font-semibold text-slate-900 shadow-sm ring-1 ring-slate-300' : 'underline decoration-dotted underline-offset-4 hover:bg-white' }}">{{ $name }}</button>@else<span class="flex min-h-11 items-center">{{ $name }}</span>@endif @if ($isDone)<span class="sr-only"> done</span>@endif</li>
             @endforeach
         </ol>
     @endif
 
+    @if ($numbers && $shownStage === 'backtest')
+        @php $ownKey = $ownList; $head = ['label' => $family ? 'All days it was tested, after costs' : 'Backtest, after costs', 'net' => $numbers['net'], 'unit' => $numbers['unit'], 'trades' => $numbers['trades'], 'won' => $numbers['won']]; @endphp
+    @elseif ($numbers)
+        @php
+            $live = $shownStage === 'live';
+            $ownKey = $setNumbers && $ownList ? $shownStage.'-'.$ownList : null;
+            $head = ['label' => $live ? 'Live with real money, after charges' : 'On paper, after costs', 'net' => $setNumbers['net'] ?? null, 'unit' => $setNumbers['symbol'] ?? '₹',
+                'trades' => $setNumbers['trades'] ?? 0, 'won' => $setNumbers['win_pct'] ?? null];
+        @endphp
+    @endif
     @if ($numbers)
-        <section class="{{ $card }}" aria-label="Backtest result">
+        <section class="{{ $card }}" aria-label="{{ ['paper' => 'Paper result', 'live' => 'Live result'][$shownStage] ?? 'Backtest result' }}" wire:loading.class="opacity-60" wire:target="showStage">
             <dl class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-x-6 px-4 py-3 sm:grid-cols-[auto_auto_auto] sm:justify-start sm:gap-x-12">
-                <div><dt class="text-xs text-slate-500">{{ $family ? 'All days it was tested, after costs' : 'Backtest, after costs' }}</dt><dd class="font-mono text-2xl font-medium tabular-nums {{ $tone($numbers['net']) }}">{{ RuleDraftList::money($numbers['net'], $numbers['unit']) }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Trades</dt><dd class="font-mono text-lg tabular-nums text-slate-900">@if ($ownList)<button type="button" x-data x-on:click="$dispatch('trades-show', { run: {{ $ownList }}, only: '' }); $dispatch('open-modal', 'run-trades-{{ $ownList }}')" class="-my-2 min-h-11 text-primary-600 underline decoration-primary-600/40 underline-offset-4 hover:text-primary-700" aria-label="See all {{ $numbers['trades'] }} trades">{{ number_format($numbers['trades']) }}</button>@else{{ number_format($numbers['trades']) }}@endif</dd></div>
-                <div><dt class="text-xs text-slate-500">Win rate</dt><dd class="font-mono text-lg tabular-nums text-slate-900">{{ $numbers['won'] === null ? '—' : $numbers['won'].'%' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">{{ $head['label'] }}</dt><dd class="font-mono text-2xl font-medium tabular-nums {{ $tone($head['net'] ?? 0) }}">{{ RuleDraftList::money($head['net'] === null ? null : (float) $head['net'], $head['unit']) }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Trades</dt><dd class="font-mono text-lg tabular-nums text-slate-900">@if ($ownKey)<button type="button" x-data x-on:click="$dispatch('trades-show', { run: '{{ $ownKey }}', only: '' }); $dispatch('open-modal', 'run-trades-{{ $ownKey }}')" class="-my-2 min-h-11 text-primary-600 underline decoration-primary-600/40 underline-offset-4 hover:text-primary-700" aria-label="See all {{ $head['trades'] }} trades">{{ number_format($head['trades']) }}</button>@else{{ number_format($head['trades']) }}@endif</dd></div>
+                <div><dt class="text-xs text-slate-500">Win rate</dt><dd class="font-mono text-lg tabular-nums text-slate-900">{{ $head['won'] === null ? '—' : $head['won'].'%' }}</dd></div>
             </dl>
-            @if ($ownList)
-                <livewire:admin.strategy-numbers :run="$ownList" :key="'num'.$ownList" />
-            @else
+            @if ($shownStage !== 'backtest')
+                <div class="space-y-1 border-t border-slate-100 px-4 py-2 text-sm text-slate-700">
+                    @if ($set === null)
+                        <p>{{ $live ? 'No live trade yet: no real money has been used by this version.' : 'This version has not been on paper yet.' }}</p>
+                    @elseif (! $setNumbers)
+                        <p>No {{ $live ? 'live' : 'paper' }} trade has closed yet. The numbers fill in from the first one.</p>
+                    @endif
+                    @if ($o = $set['open'] ?? null)<p>Open now, day {{ $o['day'] }}@if ($o['net'] !== null): <span class="font-mono font-semibold {{ $tone($o['net']) }}">{{ RuleDraftList::money($o['net'], '₹') }}</span>@endif <span class="text-slate-500">· counted above once it closes</span></p>
+                    @elseif ($set['open_count'] ?? 0)<p>{{ $set['open_count'] }} open now <span class="text-slate-500">· counted above once closed</span></p>@endif
+                    @if (! $live && $setNumbers && $setNumbers['trades'] < $paperGoal)<p class="text-xs text-slate-500">{{ $setNumbers['trades'] }} of {{ $paperGoal }} trades: too few to judge yet.</p>
+                    @elseif ($live && $set === null)<p class="text-xs text-slate-500">Before live: {{ implode(', ', \App\Domain\Strategy\Support\LiveGate::lines()) }}.</p>@endif
+                </div>
+            @endif
+            @if ($ownKey)
+                <livewire:admin.strategy-numbers :run="$ownList" :stage="$shownStage" :key="'num'.$ownKey" />
+            @elseif ($shownStage === 'backtest')
                 <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">{{ $numbers['costs'] === null ? 'Costs are in the result' : RuleDraftList::money($numbers['costs'], $numbers['unit'], false).' of costs are in the result' }}</p>
             @endif
         </section>

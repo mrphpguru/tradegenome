@@ -145,6 +145,9 @@
         @continue(empty($tradeLists[$r->id]))
         @include('livewire.admin.partials.run-trades', ['r' => $r, 'list' => $tradeLists[$r->id]])
     @endforeach
+    @if ($own && ($set['rows'] ?? []))
+        @include('livewire.admin.partials.run-trades', ['r' => $own, 'list' => $set['rows'], 'listId' => $shownStage.'-'.$own->id, 'listName' => $shownStage === 'live' ? 'live' : 'on paper'])
+    @endif
     <script>
         (() => { if (location.protocol === "http:") document.querySelectorAll("a.tg-viewer-link[data-port]").forEach(a => { const u = new URL(a.getAttribute("href"), location.href); a.href = `http://${location.hostname}:${a.dataset.port}/${u.search}`; }); })();
     </script>

@@ -137,6 +137,8 @@ words. It only retells; its legs add up to the trade's own result (tested). Page
 `story.js` (no second Story), partial `story-player.blade.php`. The clock is a closed 1-minute candle, so another timeframe keeps the same moment. Every leg row says side and strike, entry, exit or price now, money, and how far
 the price was from the strike at the start and is now (owner 28 Dec 2026); the lists of trades and the open paper trade say the same (`LegWords`, partial `leg-lines`). A
 one-day trade opens on 5M, a longer one on the rule's own. Browser test: `TG_E2E_JOURNEY=play_story bash tests/e2e/save_and_backtest.sh` (made-up day).
+**Backtest, Paper, Live (owner 31 Dec 2026):** on a strategy's screen the three names in the stage bar are buttons; each shows the same table of numbers from its own trades
+(`StageTrades`), on the backtest's capital. Live reads only real trades, never dry runs. Browser test: `TG_E2E_JOURNEY=strategy_details`.
 **A chart rule's trade on the same page (owner 30 Dec 2026, "Make this page usable"):** the first line is the result in R after charges; the
 chart is the main thing and opens on the whole ended trade; under it why it hit the SL or TP (the charts' `viewer/story_why.py`), what price did in
 the 24 hours after a stop, and the charges when they took 0.1R or more. Replay starts at the entry; between steps the card says points and R so far

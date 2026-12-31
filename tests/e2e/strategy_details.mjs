@@ -56,6 +56,32 @@ check(await cell("Starting capital").innerText() === "₹3,00,000", "page reopen
 await page.click('button:text-is("Use the margin")');
 await page.waitForFunction(() => [...document.querySelectorAll("dt")].find((d) => d.textContent === "Starting capital")?.nextElementSibling.textContent === "₹2,20,840");
 check(true, "back to the margin");
+// Backtest, Paper, Live: the same table from each one's own trades (owner 31 Dec 2026), pressed twice, reopened
+const stage = (t) => page.locator(`ol[aria-label="Stage"] button:text-is("${t}")`), result = (t) => page.locator(`section[aria-label="${t} result"]`), back = await cell("Average per trade").innerText();
+await stage("Paper").click(); await result("Paper").waitFor();
+check((await result("Paper").innerText()).includes("has not been on paper yet"), "Paper before any paper: says so");
+const vid = php("echo App\\Domain\\PublicLab\\Models\\LabRuleDraft::find(" + id + ")->strategy_version_id;");
+php(`$t = 1798431000000; $leg = ['side' => 'sell', 'kind' => 'CE', 'strike' => 25250.0, 'qty' => 65, 'entry' => 73.55, 'exit' => 92.35, 'stopped' => 'leg_stop'];
+    Illuminate\\Support\\Facades\\File::ensureDirectoryExists(storage_path('bot-sentinel/strategy-paper'));
+    file_put_contents(storage_path('bot-sentinel/strategy-paper/v${vid}__nifty.json'), json_encode(['unit' => 'inr', 'since' => '2026-12-27T14:57:38+00:00', 'updated_at' => '2026-12-30T08:46:14+00:00',
+        'trades' => array_map(fn ($i, $n) => ['entry_ms' => $t + $i * 86400000, 'conf_ms' => $t + $i * 86400000, 'side' => 'long', 'net_inr' => $n, 'charges_inr' => 161.4, 'position_exit' => $n > 0 ? 'time' : 'leg_stops', 'legs' => [$leg]], [0, 1, 2], [-2143.04, -1701.96, 1908.02]),
+        'open' => [['conf_ms' => $t + 3 * 86400000, 'entry_ms' => $t + 3 * 86400000, 'side' => 'long', 'at_ms' => $t + 4 * 86400000, 'net_inr' => 1068.76, 'legs' => [$leg]]]]));`);
+await stage("Backtest").click(); await result("Backtest").waitFor(); await stage("Paper").click(); await result("Paper").waitFor();
+await page.waitForFunction(() => [...document.querySelectorAll("dt")].some((d) => d.textContent === "On paper"));
+const paper = await result("Paper").innerText();
+check(paper.includes("−₹1,937") && paper.includes("33%") && paper.includes("3 of 30 trades") && /Open now, day 2: \+₹1,069/.test(paper) && await cell("Starting capital").innerText() === "₹2,20,840", "Paper: its own result, on the backtest's capital, the open trade beside it");
+check(await cell("Average per trade").innerText() === "−₹646" && await cell("Lost").innerText() === "2", "Paper: every number is the paper trades'");
+await page.click('button[aria-label*="losing trades"]'); await rows.first().waitFor();
+check(await rows.count() === 2 && (await page.locator("h3:visible").first().innerText()).includes("on paper"), "Lost opens the two paper losers"); await page.keyboard.press("Escape"); await rows.first().waitFor({ state: "hidden" });
+check(page.url().includes("stage=paper"), "the address keeps Paper"); await page.reload();
+check(await result("Paper").isVisible(), "reopened: still Paper"); if (shots) await page.screenshot({ path: `${shots}/stage-paper-390.png`, fullPage: true });
+await stage("Live").click(); await result("Live").waitFor();
+check((await result("Live").innerText()).includes("No live trade yet"), "Live before any live trade: says so"); if (shots) await page.screenshot({ path: `${shots}/stage-live-390.png` });
+await stage("Backtest").click(); await result("Backtest").waitFor(); await page.waitForFunction((v) => [...document.querySelectorAll("dt")].find((d) => d.textContent === "Average per trade")?.nextElementSibling.textContent === v, back);
+check(true, "back to the backtest's own numbers");
+for (const theme of ["light", "dark"]) for (const width of [360, 1366]) { await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme); await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]); await page.setViewportSize({ width, height: 800 }); await page.goto(url + "&stage=paper");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Paper at ${width} ${theme}: nothing sideways`); if (shots) await page.screenshot({ path: `${shots}/stage-paper-${width}-${theme}.png` }); }
+await page.setViewportSize({ width: 390, height: 844 }); await page.goto(url);
 for (const theme of ["light", "dark"]) for (const width of [360, 390, 1366, 2560, 3840]) {
   await ctx.addCookies([{ name: "tg_theme", value: theme, url: base }]);
   await page.evaluate((t) => localStorage.setItem("tg.theme", t), theme);

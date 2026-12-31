@@ -102,7 +102,8 @@ class StrategyTestRunsTest extends TestCase
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
             ->assertSee('❌ Did not hold up')->assertSee('net after fees -7.7R')
             ->assertSee('Last 2 months, kept unseen: 4 trades, −4.0 R.', false)->assertSee('Same rule on Silver: −0.5 R.', false)
-            ->assertSee('Backtest, Gold, all our data → −7.7 R on 24 trades')->assertSee('1 Jan–13 Oct')->assertSee('See all 24 trades')->assertSee('Target')
+            // an imported gold rule carries a trade size since the crypto money step, so its result is the one listed trade in rupees
+            ->assertSee('Backtest, Gold, all our data → +₹485 on 1 trades')->assertSee('1 Jan–13 Oct')->assertSee('See all 1 trades')->assertSee('Target')
             ->assertSee('/system/strategy-builder/story/'.$d->version->id.'/1770885000000?market=', false)->assertSee('Approved version');
     }
 

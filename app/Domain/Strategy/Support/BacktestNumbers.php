@@ -92,6 +92,18 @@ final class BacktestNumbers
         ];
     }
 
+    /** The one choice of how a rule's trades are told: ₹ after charges (option legs), the rule's own wallet, else R. */
+    public static function forRule(array $rows, array $result, ?array $ir, ?string $market, bool $inr, ?float $capital = null): ?array
+    {
+        $tz = (string) ($ir['tz'] ?? 'Asia/Kolkata');
+
+        return match (true) {
+            $inr => self::ofResults($rows, $result, 'inr', $capital, $tz),
+            is_array($ir['money'] ?? null) => self::of($rows, $result, $ir['money'], $market, $tz),
+            default => null,
+        } ?? self::ofResults($rows, $result, 'r', null, $tz);
+    }
+
     /**
      * The same numbers for trades that already carry their result: option legs in ₹ after charges ('inr', return and fall
      * against $capital), or a chart rule with no trade size ('r': no capital, so no % rows).

@@ -23,8 +23,10 @@ use App\Domain\Strategy\Enums\StrategyStage;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Support\BacktestNumbers;
 use App\Domain\Strategy\Support\LiveGate;
 use App\Domain\Strategy\Support\PaperRecord;
+use App\Domain\Strategy\Support\StageTrades;
 use App\Domain\Strategy\Support\TestRunTrades;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Models\User;
@@ -75,6 +77,10 @@ class LabRequests extends Component
     #[Url(as: 'draft')]
     public ?int $draftId = null;
 
+    /** Whose numbers the approved strategy's screen shows: 'backtest' | 'paper' | 'live' (owner 31 Dec 2026). */
+    #[Url(as: 'stage', except: 'backtest')]
+    public string $shownStage = 'backtest';
+
     public string $note = '';
 
     /** The question on screen before a strategy on paper is archived or any is deleted: [draft id, 'archive' | 'delete']. */
@@ -116,6 +122,11 @@ class LabRequests extends Component
     {
         $this->status = isset(RuleDraftList::GROUPS[$group]) ? $group : '';
         $this->shown = self::PAGE;
+    }
+
+    public function showStage(string $stage): void
+    {
+        $this->shownStage = $stage;
     }
 
     public function sortBy(string $by): void
@@ -438,6 +449,8 @@ class LabRequests extends Component
         $onPaper = collect($paper)->contains(fn ($p) => $p['stage'] === StrategyStage::Paper);
         $market = (string) ($draft->ir['market'] ?? '');
         $own = $runs->first(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done && $r->market === $market);
+        $this->shownStage = $own && in_array($this->shownStage, [StageTrades::PAPER, StageTrades::LIVE], true) ? $this->shownStage : 'backtest';
+        $set = $this->shownStage === 'backtest' ? null : StageTrades::of($this->shownStage, $version, $market);
         $busy = $runs->contains(fn ($r) => in_array($r->status, [TestRunStatus::Queued, TestRunStatus::Running], true));
 
         return [
@@ -448,6 +461,8 @@ class LabRequests extends Component
             'runNumbers' => $numbers = $runs->filter(fn ($r) => $r->status === TestRunStatus::Done)->mapWithKeys(fn ($r) => [$r->id => RuleDraftList::result($r, $version->ir)])->all(),
             'paperGoal' => LiveGate::get()['min_paper_trades'],
             'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
+            'set' => $set,
+            'setNumbers' => $set && $set['rows'] ? BacktestNumbers::forRule($set['rows'], $set, $draft->ir, $market, $set['inr']) : null,
             'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),
             'exam' => $exam = $version ? app(ExamDays::class)->of($draft) : null,
             'examLists' => collect($exam['runs'] ?? [])->mapWithKeys(fn ($r) => [$r->id => TestRunTrades::rows($r)])->all(),

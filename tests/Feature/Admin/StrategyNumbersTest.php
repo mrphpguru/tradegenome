@@ -141,4 +141,39 @@ class StrategyNumbersTest extends TestCase
             ->assertViewHas('n', fn ($n) => $n['per_week'] === 3.0 && abs($n['yearly_pct']) > 1.25)
             ->assertSee('66 of 69 days had no usable option prices');
     }
+
+    /** Owner 31 Dec 2026: "when click on paper it must display paper matrix and when live it must display live matrix". */
+    public function test_paper_and_live_show_the_same_numbers_from_their_own_trades_on_the_backtests_capital(): void
+    {
+        $run = $this->straddle();
+        $d = LabRuleDraft::first();
+        $v = $run->strategy_version_id;
+        $url = '/admin/system/lab-requests?draft='.$d->id;
+        $this->actingAs($this->owner)->get($url)->assertOk()->assertSee('aria-label="Backtest result"', false)->assertSee("showStage('paper')", false);
+        $this->get($url.'&stage=paper')->assertOk()->assertSee('This version has not been on paper yet.')->assertDontSee('Starting capital');
+        $this->get($url.'&stage=live')->assertOk()->assertSee('No live trade yet: no real money has been used by this version.')->assertDontSee('Starting capital');
+
+        $t0 = 1_798_431_000_000;
+        $leg = ['side' => 'sell', 'kind' => 'CE', 'strike' => 25250.0, 'qty' => 65, 'entry' => 73.55, 'exit' => 92.35, 'stopped' => 'leg_stop'];
+        $paper = ['unit' => 'inr', 'since' => '2026-12-27T14:57:38+00:00', 'updated_at' => '2026-12-30T08:46:14+00:00', 'open' => [],
+            'trades' => array_map(fn ($i, $net) => ['entry_ms' => $t0 + $i * self::DAY, 'conf_ms' => $t0 + $i * self::DAY, 'side' => 'long', 'net_inr' => $net, 'charges_inr' => 100, 'position_exit' => 'leg_stops', 'legs' => [$leg]], [0, 1, 2], [-2000, -1000, 1500])];
+        File::ensureDirectoryExists($this->dir.'/bot-sentinel/strategy-paper');
+        File::put($this->dir.'/bot-sentinel/strategy-paper/v'.$v.'__nifty.json', json_encode($paper));
+        Livewire::actingAs($this->owner)->test(StrategyNumbers::class, ['run' => $run->id, 'stage' => 'paper'])
+            ->assertViewHas('n', fn (array $n) => [$n['start'], $n['net'], $n['trades'], $n['wins'], $n['losses'], $n['losing_run'], $n['fall'], $n['costs']] === [200000.0, -1500.0, 3, 1, 2, 2, -3000.0, 300.0])
+            ->assertSee('On paper')->assertSee('after a month')->assertDontSee('trades a week')->assertSee("run-trades-paper-{$run->id}", false);
+        $this->get($url.'&stage=paper')->assertSee('−₹1,500')->assertSee('33%')->assertSee('3 of 30 trades: too few to judge yet.')->assertSee('· on paper · 3 trades')->assertSee('Leg stops')
+            ->assertSee('/story/'.$v.'/'.$t0.'?market=nifty', false);
+
+        // the leg trader keeps its dry runs beside the real trades: only real money is live
+        $order = fn (string $side, float $avg) => ['side' => $side, 'filled' => 65, 'avg' => $avg];
+        $trade = ['id' => 'La', 'key' => "v{$v}|{$t0}", 'real' => false, 'version_id' => $v, 'market' => 'nifty', 'state' => 'closed', 'opened_ms' => $t0, 'done_ms' => $t0 + 600_000,
+            'money' => ['net_inr' => 740.0, 'charges_inr' => 40.0], 'legs' => [['side' => 'sell', 'kind' => 'CE', 'strike' => 25250.0, 'qty' => 65, 'orders' => [$order('sell', 80), $order('buy', 68)]]]];
+        File::ensureDirectoryExists($this->dir.'/bot-sentinel/legs/trades');
+        File::put($this->dir.'/bot-sentinel/legs/trades/La.json', json_encode($trade));
+        $this->get($url.'&stage=live')->assertSee('No live trade yet');
+        File::put($this->dir.'/bot-sentinel/legs/trades/Lb.json', json_encode(['id' => 'Lb', 'real' => true] + $trade));
+        $this->get($url.'&stage=live')->assertDontSee('No live trade yet')->assertSee('+₹740')->assertSee('Live with real money, after charges')->assertSee('entry 80, exit 68')->assertSee('Starting capital');
+        $this->get($url)->assertSee('aria-label="Backtest result"', false)->assertSee('+₹1,500');
+    }
 }

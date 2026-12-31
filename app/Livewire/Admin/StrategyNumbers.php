@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Domain\PublicLab\Services\BuilderJobs;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Support\BacktestNumbers;
+use App\Domain\Strategy\Support\StageTrades;
 use App\Domain\Strategy\Support\TestRunTrades;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Session;
@@ -20,8 +21,14 @@ class StrategyNumbers extends Component
 {
     private const WAIT_S = 30;
 
+    private const YEARLY_FROM_MS = 30 * 86_400_000;
+
     #[Locked]
     public int $run;
+
+    /** 'backtest' | 'paper' | 'live': whose trades (owner 31 Dec 2026). The capital is the backtest's, so the three compare. */
+    #[Locked]
+    public string $stage = 'backtest';
 
     /** Typed over the margin; kept for this browser session. */
     #[Session(key: 'strategy-capital.{run}')]
@@ -98,18 +105,17 @@ class StrategyNumbers extends Component
     {
         $r = StrategyTestRun::with('version')->findOrFail($this->run);
         $ir = $r->version?->ir ?? [];
-        $rows = TestRunTrades::rows($r);
-        $res = TestRunTrades::tested($r);
-        $tz = (string) ($ir['tz'] ?? 'Asia/Kolkata');
-        $inr = isset($res['money']);
+        $own = $this->stage === 'backtest';
+        $set = $own || ! $r->version ? null : StageTrades::of($this->stage, $r->version, (string) $r->market);
+        $rows = $own ? TestRunTrades::rows($r) : ($set['rows'] ?? []);
+        $res = $own ? TestRunTrades::tested($r) : array_intersect_key($set ?? [], ['from_ms' => 1, 'to_ms' => 1]);
+        $inr = $own ? isset($res['money']) : (bool) ($set['inr'] ?? false);
         $typed = (float) preg_replace('/[^\d.]/', '', $this->capital);
         $capital = $typed > 0 ? $typed : $this->margin;
-        $n = match (true) {
-            $inr => BacktestNumbers::ofResults($rows, $res, 'inr', $capital, $tz),
-            is_array($ir['money'] ?? null) => BacktestNumbers::of($rows, $res, $ir['money'], $r->market, $tz),
-            default => null,
-        } ?? BacktestNumbers::ofResults($rows, $res, 'r', null, $tz);
+        $n = BacktestNumbers::forRule($rows, $res, $ir, $r->market, $inr, $capital);
+        // a few days turned into "a year" is no number: said only from a month on
+        $brief = ! $own && $n !== null && $n['to_ms'] - $n['from_ms'] < self::YEARLY_FROM_MS;
 
-        return view('livewire.admin.strategy-numbers', ['n' => $n, 'inr' => $inr, 'missed' => $res['missed_days'] ?? 0, 'asked_days' => $res['asked_days'] ?? 0, 'short' => $inr && $typed > 0 && $this->margin !== null && $typed < $this->margin]);
+        return view('livewire.admin.strategy-numbers', ['n' => $n, 'inr' => $inr, 'brief' => $brief, 'list' => $own ? $this->run : $this->stage.'-'.$this->run, 'missed' => $res['missed_days'] ?? 0, 'asked_days' => $res['asked_days'] ?? 0, 'short' => $inr && $typed > 0 && $this->margin !== null && $typed < $this->margin]);
     }
 }
