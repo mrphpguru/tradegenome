@@ -30,6 +30,8 @@ const Legs = (() => {
   const last = (rows, t) => { let lo = 0, hi = rows.length; while (lo < hi) { const k = (lo + hi) >> 1; if (rows[k][0] <= t) lo = k + 1; else hi = k; } return lo ? rows[lo - 1] : null; };
   const shut = (l, t) => l.close_ms != null && t >= l.close_ms;
   const px = (l, t) => { if (shut(l, t) && l.close_px != null) return l.close_px; const r = last(l.prices, t); return r ? r[1] : l.open_px; };
+  // an open leg nobody could price yet: its money is unknown, never ₹0
+  const blind = (l, t) => l.open_ms <= t && !shut(l, t) && !last(l.prices, t);
   function pl(l, t) {  // rupees before charges: what was closed at its own price, the rest at the latest stored one
     if (t < l.open_ms) return 0;
     const sg = l.role === "sold" ? 1 : -1;
@@ -249,7 +251,7 @@ const Legs = (() => {
     el.className = `ph ${past ? "tell" : "act"}`;
     el.innerHTML = `<div class="lgbar"><button type="button" class="pick" aria-haspopup="true" title="Pick another trade"></button><b class="tot"></b></div>` +
       (u.off ? "" : past ? '<div class="lgstep"><button type="button" data-d="prev" aria-label="Step before">‹</button><div><b></b><p></p></div><button type="button" data-d="next" aria-label="Next step">›</button></div><div class="lgrow money" data-r="0"><div class="h"><b class="n"></b><b class="v"></b><span></span></div><canvas></canvas></div>'
-        : L.map((ls, i) => `<div class="lgleg" data-l="${i}"><b class="n"></b><span></span><b class="v"></b></div>`).join(""));
+        : L.map((ls, i) => `<div class="lgleg" data-l="${i}"><div><b class="n"></b><small></small></div><span></span><b class="v"></b></div>`).join(""));
     el.querySelector(".pick").onclick = (e) => { e.stopPropagation(); if (u.pop && !u.pop.hidden) closeList(); else openList(e.currentTarget); };
     el.querySelectorAll(".lgstep button").forEach((q) => { q.onclick = () => { const n = Story.stepNow(); if (n && n[q.dataset.d] != null) { Story.focus(n[q.dataset.d]); scheduleSessions(); } }; });
     fit(); scheduleSessions();
@@ -264,9 +266,11 @@ const Legs = (() => {
     }
     u.el.querySelectorAll(".lgleg").forEach((r) => {
       const ls = L[+r.dataset.l], seen = ls.filter((l) => l.open_ms <= T), c = seen[seen.length - 1] || ls[0], sh = shut(c, T), v = seen.reduce((a, l) => a + pl(l, T), 0);
+      const q = c.strike != null && seen.length && !sh ? under(P, T) : null;
       put(r.querySelector(".n"), `${verb(c)} ${short(c)}`);
-      put(r.querySelector("span"), !seen.length ? "not open yet" : sh ? waits(ls, T) ? "closed, waits to enter again" : "closed" : `${num2(c.open_px)} → ${num2(px(c, T))}`);
-      put(r.querySelector(".v"), seen.length ? inr(v) : "", "v " + cls(v));
+      put(r.querySelector("small"), c.role === "hedge" ? "your insurance" : q == null ? "" : `${P.und} is ${Math.round(Math.abs(q - c.strike)).toLocaleString("en-IN")} ${q < c.strike ? "below" : "above"}`);
+      put(r.querySelector("span"), !seen.length ? "not open yet" : sh ? waits(ls, T) ? "closed, waits to enter again" : "closed" : blind(c, T) ? `in at ${num2(c.open_px)}` : `${num2(c.open_px)} → ${num2(px(c, T))}`);
+      put(r.querySelector(".v"), !seen.length ? "" : blind(c, T) ? "–" : inr(v), "v " + cls(v));
     });
   }
   const num2 = (v) => v.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -312,7 +316,8 @@ const Legs = (() => {
     u.cur = c; u.P = P;
     const rowsOn = !!P && !u.off;
     if (rowsOn !== document.body.classList.contains("haslegs")) { document.body.classList.toggle("haslegs", rowsOn); renderCoach(); }  // the paper card moves to the side panel, back when the rows go
-    const act = `${now_()}|${c && c.id}`; if (act !== u.act) { u.act = act; layoutVolume(); render(); }
+    const act = `${now_()}|${c && c.id}`; if (act !== u.act) { u.act = act; document.body.classList.toggle("acting", now_()); layoutVolume(); render(); if (now_()) setTimeout(() => { if (now_()) $("navlatest").click(); }, 120); }
+    if (now_() && S.drawn) { const r = chart.timeScale().getVisibleLogicalRange(); document.body.classList.toggle("behind", !!r && r.to < S.drawn.length - 1); }  // ≫ shows only when the newest candle is out of view
     if (sig !== u.sig) { if (fresh) u.sp = null; u.sig = sig; build(); }
     if (!P || !S.drawn || !S.drawn.length) return over(null);
     quote(P, c.id);
@@ -327,7 +332,8 @@ const Legs = (() => {
     if (phone()) drawPhone(P, L, T, before, put);
     for (const t of o) { const q = [...el.querySelectorAll(".lgopen button")].find((x) => x.dataset.id === idOf(t)), v = idOf(t) === c.id && u.hover == null ? tot : liveNet(idOf(t)); if (q) put(q.querySelector("b"), v == null ? `${t.legs.filter((l) => l.open).length} legs open` : inr(v), v == null ? "na" : cls(v)); }
     put(el.querySelector(".st"), `${before ? "Not open yet" : done ? "Trade over, after charges" : `${n} leg${n === 1 ? "" : "s"} open, ${after ? "after" : "before"} charges`}${u.hover != null ? ` · at ${dn(day(T))}, ${clock(T)}` : ""}`);
-    put(el.querySelector(".tot"), before ? "" : inr(tot), "tot " + cls(tot));
+    const dark = phone() && !done && net == null && P.legs.some((l) => blind(l, T));
+    put(el.querySelector(".tot"), before ? "" : dark ? "no price yet" : inr(tot), "tot " + (dark ? "na" : cls(tot)));
     el.querySelectorAll(".lgtabs button").forEach((x) => { const v = +x.dataset.k ? val(L[+x.dataset.k - 1]) : tot; put(x.querySelector("b"), before || (!+x.dataset.k && phone()) ? "" : inr(v), cls(v)); });  // on a phone the total stands once, in the bar
     if (u.off) return over(null);
     const C = { ink: PAL.k("ink"), ink2: PAL.k("ink-2"), ink3: PAL.k("ink-3"), go: PAL.k("go"), stop: PAL.k("stop") };
@@ -410,10 +416,16 @@ const Legs = (() => {
       const pts = y0 == null ? [] : S.drawn.filter((d) => d.t + sec() > l.open_ms / 1000 && d.t <= end && d.c != null).map((d) => [X((d.t + sec() / 2) * 1000), candles.priceToCoordinate(d.c)]).filter((q) => q[0] != null && q[1] != null);
       if (pts.length > 1) for (const [col, a, h] of [[l.role === "sold" ? C.stop : C.go, 0, y0], [l.role === "sold" ? C.go : C.stop, y0, ph]]) { g.save(); g.beginPath(); g.rect(0, a, W0, Math.max(0, h)); g.clip(); g.globalAlpha = 0.2; g.fillStyle = col; g.beginPath(); g.moveTo(pts[0][0], y0); pts.forEach((q) => g.lineTo(...q)); g.lineTo(pts[pts.length - 1][0], y0); g.fill(); g.restore(); }
     }
+    const ends_ = now_() && S.paper && S.rsiOn && u.cur.id.startsWith("rsi5232|");
+    if (ends_) {  // the one line that ends this trade, in words
+      const sold = P.legs.find((l) => l.role === "sold" && !shut(l, T0)), up = sold && sold.cp === "call", v = up ? S.paper.upper : S.paper.lower, y = sold ? rsiSeries.priceToCoordinate(v) : null;
+      if (y != null) { const s = `trade ends ${up ? "above" : "below"} ${v}`, w = g.measureText(s).width; line(g, [[0, y], [W0, y]], C.stop, 1.3, [5, 3]); g.fillStyle = C.stop; g.fillText(s, W0 - w - 8, up ? y - 6 : y + 14); }
+    }
     const by = new Map(); let ups = 0, downs = 0;
     for (const l of P.legs) if (l.strike != null && l.open_ms <= T0) by.set(l.strike, [...(by.get(l.strike) || []), l]);
     for (const [k, ls] of by) {
       const on = ls.some((l) => !shut(l, T0)), y = candles.priceToCoordinate(k), col = on ? PAL.k("accent") : C.ink2, t = phone() ? `${verb(ls[0])} ${k.toLocaleString("en-IN")}` : `${k.toLocaleString("en-IN")} strike`;
+      if (ends_ && y != null && y > ph * 0.78 - 8) continue;  // the RSI strip is there: the option's own row says how far it is
       if (y == null || y < 4 || y > ph - 4) {  // off the chart: its price at that edge, the price axis is never widened for it
         if (phone()) continue;  // the option's own row under the candles names it
         const up = k > (candles.coordinateToPrice(ph / 2) || 0), s = `${up ? "↑" : "↓"} ${t}`, w = g.measureText(s).width, cy = up ? 6 + ups++ * 22 : ph - 28 - downs++ * 22;

@@ -24,3 +24,9 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - **A strike** is drawn only when it is on the chart. **Names of levels** stand in the list, never on the candles; prices stand on the price axis.
 
 **To keep when building:** version 0.2 stands in the list too; money day by day in the Story needs real prices; 360 x 700 is the real height; nothing covers the candles; no advice words; reuse `legs.js`, `story.js` and `app.js`.
+
+**31 Dec 2026, 16:35 IST, Trading first (private copy of the real page, his real trade of 30 to 31 Dec).** He tapped "Not yet" at 16:30 IST and wrote "No it is not". Changed, phone Trading view with a trade open only:
+- On the candles: the price and the one line that ends the trade ("trade ends below 32"). Gone: moving averages, day and session lines and colours, opening-range and previous-day lines, the ⟳ and zoom buttons (≫ comes back only when the newest candle is out of view).
+- Under them: one strategy button, the money once, each option in one row with its distance ("NIFTY is 260 above", "your insurance"), then "Nothing for you to do" and what ends the trade.
+- An option with no price yet says "no price yet" and "–", never ₹0.
+- The header is untouched. Laptop and tablet are unchanged. Code: branch `claude/project-thread-uuzfp3`, not on main. Story and Analysis come next, after his answer on Trading.

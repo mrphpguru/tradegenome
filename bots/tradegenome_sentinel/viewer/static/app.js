@@ -111,7 +111,7 @@ function layoutVolume() {
   const acting = typeof Legs !== "undefined" && Legs.acting() ? Legs.shown() : null;  // a phone's Trading view: RSI only under the trade it ends
   const rsiOn = !!(S.paper && S.paper.rsi && S.paper.rsi.length && S.rsiOn) && (!acting || acting.startsWith("rsi5232|"));
   const on = S.vol && !S.noVol && !rsiOn && !acting;  // the strip under the candles holds RSI on NIFTY (an index's volume is not traded volume)
-  rsiSeries.applyOptions({ visible: rsiOn });
+  rsiSeries.applyOptions({ visible: rsiOn }); rsiLines.forEach((l) => l.applyOptions({ lineVisible: !acting }));  // in a trade only the line that ends it, named (legs.js)
   chart.priceScale("rsi").applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 }, visible: false });
   const tag = $("rsitag");
   if (tag) { const r = rsiOn ? rsiNow() : null; tag.hidden = !r; if (r) tag.textContent = `RSI (1H) ${r[2].toFixed(1)}`; }
@@ -1496,7 +1496,7 @@ function renderFema(data) {
     if (!femaSeries[i]) femaSeries[i] = chart.addLineSeries({ priceLineVisible: false, lastValueVisible: false,
       crosshairMarkerVisible: false, priceFormat: candles.options().priceFormat });
     const fsec = tfSeconds(c.tf);
-    femaSeries[i].applyOptions({ color: c.color, lineWidth: c.width, visible: c.on, lineType: fsec > chartSec ? 1 : 0, title: "" });
+    femaSeries[i].applyOptions({ color: c.color, lineWidth: c.width, visible: c.on && !(typeof Legs !== "undefined" && Legs.acting()), lineType: fsec > chartSec ? 1 : 0, title: "" });
     femaSeries[i].setData(c.on ? Ind.femaLine(femaPoints(c, from - fsec, to), data, chartSec, S.asOf, IST) : []);
   });
   for (let i = list.length; i < femaSeries.length; i++) { femaSeries[i].applyOptions({ visible: false }); femaSeries[i].setData([]); }
@@ -1513,7 +1513,7 @@ function renderStyle(data, shown) {
   S.style.inds.forEach((cfg, i) => {
     if (!indSeries[i]) indSeries[i] = chart.addLineSeries({ lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false,
       crosshairMarkerVisible: false, priceFormat: candles.options().priceFormat });
-    indSeries[i].applyOptions({ color: Ind.PALETTE[i], visible: cfg.on, title: "" });  // no name on the chart (owner, 2026-10-27); the ⚙ Chart menu names it
+    indSeries[i].applyOptions({ color: Ind.PALETTE[i], visible: cfg.on && !(typeof Legs !== "undefined" && Legs.acting()), title: "" });  // no name on the chart (owner, 2026-10-27); the ⚙ Chart menu names it
     indSeries[i].setData(cfg.on ? Ind.series(cfg, closed) : []);
   });
   for (let i = S.style.inds.length; i < indSeries.length; i++) { indSeries[i].applyOptions({ visible: false }); indSeries[i].setData([]); }
@@ -4635,6 +4635,7 @@ function drawExchSessions(bg, fg, clock, o) {
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = $("chart").clientHeight - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const X = (t) => Sessions.timeToX(t, S.drawn, tfSec, (i) => tsc.logicalToCoordinate(i));
+  if (typeof Legs !== "undefined" && Legs.acting()) return;  // a phone in a trade: session colours and day lines are the market's, they stay in Analysis
   if (typeof Legs !== "undefined" && Legs.long()) { drawPeriods(bg, tsc, paneW, paneH, tfSec); return; }
   const wins = exchWindows(clock);
   for (const ctx of [bg, fg]) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip(); }
