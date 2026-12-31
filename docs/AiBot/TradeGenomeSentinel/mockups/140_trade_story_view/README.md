@@ -50,3 +50,4 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - No trade today: "No trade today" and one line for each strategy that waits. A market with a coach setup or a one-leg trade (gold) keeps its own view.
 - RSI 52/32 keeps the trade it closed today in the list until the day ends, as builder rules do (`coach/trades.py`).
 - The code that can go live holds Trading only: the phone Story and Analysis are the live ones, compared picture by picture. The three-screen code is commit `75b9c91e` on `claude/project-thread-uuzfp3`; take Story and Analysis from there when he gives his yes for them.
+- **APPROVED for Trading on a phone:** owner 31 Dec 17:49 IST, "Yes, put it live". Story and Analysis wait.
