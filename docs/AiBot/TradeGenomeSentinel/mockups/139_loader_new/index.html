@@ -14,22 +14,24 @@ button{min-height:44px;border-radius:12px;border:0;background:var(--accent);colo
 .stage{position:relative;height:30rem;border-radius:16px;overflow:hidden;background:
  radial-gradient(60% 45% at 22% 12%,color-mix(in srgb,var(--go) 15%,transparent),transparent),
  radial-gradient(70% 50% at 82% 88%,color-mix(in srgb,var(--accent) 20%,transparent),transparent),var(--s1)}
-.stage[data-look=ticks]{background:radial-gradient(75% 48% at 50% 42%,color-mix(in srgb,var(--accent) 17%,transparent),transparent),var(--s1)}
+.stage[data-look=ticks],.stage[data-look=strand]{background:radial-gradient(75% 48% at 50% 42%,color-mix(in srgb,var(--accent) 17%,transparent),transparent),var(--s1)}
 .stage[data-look=line]{background:linear-gradient(180deg,var(--s1) 35%,color-mix(in srgb,var(--accent) 13%,var(--s1)))}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .name{position:absolute;left:50%;top:79%;transform:translateX(-50%);font-size:clamp(1.75rem,8vw,2.75rem);font-weight:600;letter-spacing:-.025em;line-height:1.15;white-space:nowrap}
 .name b{font-weight:600;color:transparent;background:linear-gradient(90deg,var(--go),var(--accent));-webkit-background-clip:text;background-clip:text}
 .stage[data-look=ticks] .name{top:68%}
-.stage[data-look=line] .name{top:45%;font-size:clamp(2.25rem,min(11vw,14vh),4rem);color:color-mix(in srgb,var(--ink) 18%,var(--s1))}
+.stage[data-look=strand] .name{visibility:hidden}
+.stage[data-look=line] .name{top:34%;font-size:clamp(2.25rem,min(11vw,14vh),4rem);color:color-mix(in srgb,var(--ink) 18%,var(--s1))}
 .stage[data-look=line] .name b{background:none;color:inherit}
 .stage[data-look=line] .name::after{content:"tradeGenome";position:absolute;inset:0;color:transparent;background:linear-gradient(90deg,var(--ink) 0 38%,var(--go) 38%,var(--accent));-webkit-background-clip:text;background-clip:text;clip-path:inset(0 var(--p,100%) 0 0)}
 #full{position:fixed;inset:0;height:auto;border-radius:0;z-index:20;cursor:pointer}
 </style>
 <main>
-<h1>Three new looks for the loader</h1>
-<section><div class="stage " data-look="radar"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div><h2>1. Radar</h2><p>Sixty candles stand in a ring round our logo. A sweep reads them one by one, the way Sentinel watches the market.</p><button type="button" data-try="radar">Play it full screen</button></section>
-<section><div class="stage " data-look="ticks"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div><h2>2. Ticks become the logo</h2><p>Loose market ticks fly together into our logo, open into a turning strand of DNA, and come back.</p><button type="button" data-try="ticks">Play it full screen</button></section>
-<section><div class="stage " data-look="line"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div><h2>3. Live price line</h2><p>One line runs across the whole screen and leaves candles behind it. The name fills with colour as the line passes.</p><button type="button" data-try="line">Play it full screen</button></section>
+<h1>Four new looks for the loader</h1>
+<section><div class="stage " data-look="strand"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div><h2>1. The strand spells the name</h2><p>No eye. A turning strand of DNA, made of market ticks, runs across the screen and spells tradeGenome. This is the one I recommend.</p><button type="button" data-try="strand">Play it full screen</button></section>
+<section><div class="stage " data-look="line"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div><h2>2. Live price line</h2><p>One line runs across the whole screen and leaves candles behind it. The name fills with colour as the line passes. No eye.</p><button type="button" data-try="line">Play it full screen</button></section>
+<section><div class="stage " data-look="ticks"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div><h2>3. Ticks become the logo</h2><p>Loose market ticks fly together into our logo, open into a turning strand of DNA, and come back.</p><button type="button" data-try="ticks">Play it full screen</button></section>
+<section><div class="stage " data-look="radar"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div><h2>4. Radar</h2><p>Sixty candles stand in a ring round our logo. A sweep reads them one by one, the way Sentinel watches the market.</p><button type="button" data-try="radar">Play it full screen</button></section>
 </main>
 <div class="stage " data-look="radar" id="full" hidden role="status" aria-label="Loading"><canvas aria-hidden="true"></canvas><div class="name">trade<b>Genome</b></div></div>
 <script>
@@ -124,10 +126,40 @@ function line(g, W, H, t, C, el) {
   g.globalAlpha = 1;
   const b = el.name.getBoundingClientRect(), s = el.stage.getBoundingClientRect(), fill = Math.max(0, Math.min(1, (X - (b.left - s.left)) / b.width));
   el.name.style.setProperty("--p", `${(100 - fill * 100).toFixed(1)}%`); el.name.style.opacity = String(mix(0.35, 1, out));
-  const eye = ease(Math.min(1, Math.max(0, (X - W * 0.3) / (W * 0.4))));
-  logo(g, W / 2, H * 0.3, Math.min(W * 0.46, H * 0.36, 260), C, mix(0.35, 1, out), blink(t + 0.4), (i) => mix(0.25, 1, ease(eye * 5 - i)) + 0.12 * Math.sin(t * 4 + i));
 }
-const DRAW = { radar, ticks, line };
+
+// 4 · Strand to name: no eye. A turning strand of DNA made of market ticks runs across the screen and spells tradeGenome
+let WORD = null;
+const FONT = (px) => `600 ${px}px Geist, "Segoe UI", system-ui, sans-serif`;
+function word(g, cx, cy, w, C, a) { // the name as real letters, w wide
+  g.save(); g.font = FONT(100); g.letterSpacing = "-2.5px"; const full = g.measureText("tradeGenome").width, one = g.measureText("trade").width, px = 100 * w / full;
+  g.font = FONT(px); g.letterSpacing = `${-0.025 * px}px`; g.textBaseline = "middle"; const x = cx - w / 2, x2 = x + one * w / full, ink = g.createLinearGradient(x2, 0, x + w, 0);
+  ink.addColorStop(0, rgb(C.go, a)); ink.addColorStop(1, rgb(C.accent, a));
+  g.fillStyle = rgb(C.ink, a); g.fillText("trade", x, cy); g.fillStyle = ink; g.fillText("Genome", x2, cy); g.restore();
+  return one / full;
+}
+function letters() {
+  const c = document.createElement("canvas"); c.width = 640; c.height = 160;
+  const g = c.getContext("2d", { willReadFrequently: true }), K = { go: [0, 0, 0], accent: [0, 0, 0], ink: [0, 0, 0] }, split = word(g, 320, 80, 600, K, 1), d = g.getImageData(0, 0, 640, 160).data, on = [];
+  for (let y = 0; y < 160; y += 4) for (let x = 0; x < 640; x += 4) if (d[(y * 640 + x) * 4 + 3] > 120) on.push([(x - 320) / 600, (y - 80) / 600]);
+  return { on, split: split - 0.5 };
+}
+function strand(g, W, H, t, C) {
+  WORD = WORD || letters();
+  const cx = W / 2, cy = H * 0.48, w = Math.min(W * 0.84, 620), wide = W / w * 0.56, T = 4.8, q = t % T, n = WORD.on.length, spin = t * 2.2, turns = 5.2 * Math.max(1, wide / 0.72);
+  // the strand to 1.1 · spells to 2 · the name to 3.6 · opens to 4.8
+  const name = q < 1.1 ? 0 : q < 2 ? (q - 1.1) / 0.9 : q < 3.6 ? 1 : 1 - (q - 3.6) / 1.2, rr = Math.min(0.2, H * 0.17 / w), size = Math.max(1.6, w / 600 * 4), whole = Math.pow(Math.max(0, name * 6 - 5), 2);
+  for (let i = 0; i < n; i++) {
+    const h2 = hash(i + 999), h3 = hash(i + 4242), [lx, ly] = WORD.on[i], u = Math.max(-1, Math.min(1, lx * 2 + (h3 - 0.5) * 0.1)), m = ease(name * 1.6 - (u + 1) * 0.3), kind = i % 5;
+    const th = spin + u * turns, rung = Math.round(u * 13) / 13, tr = spin + rung * turns, up = kind < 2 ? 1 : -1;
+    const sx = (kind === 4 ? rung : u) * wide, sy = kind === 4 ? Math.sin(tr) * rr * (h2 * 2 - 1) : up * Math.sin(th) * rr + (h2 - 0.5) * 0.02, z = kind === 4 ? Math.cos(tr) * (h2 * 2 - 1) : up * Math.cos(th);
+    const x = mix(sx, lx, m), y = mix(sy, ly, m) + Math.sin(Math.PI * m) * (h3 - 0.5) * 0.35, a = mix(0.55 + 0.45 * z, 1, m) * (1 - whole), d = size * mix(1 + 0.45 * z, 1, m);
+    const far = blend(C.go, C.accent, Math.max(0, Math.min(1, x / wide / 2 + 0.5))), near = lx < WORD.split ? C.ink : blend(C.go, C.accent, (lx - WORD.split) / (0.5 - WORD.split));
+    if (a > 0.02) { g.fillStyle = rgb(blend(far, near, m), Math.max(0.08, a)); g.fillRect(cx + x * w - d / 2, cy + y * w - d / 2, d, d); }
+  }
+  if (whole > 0) word(g, cx, cy, w, C, Math.min(1, whole));
+}
+const DRAW = { radar, ticks, line, strand };
 const stages = [];
 function mount(stage) {
   const canvas = stage.querySelector("canvas"), g = canvas.getContext("2d"), o = { stage, name: stage.querySelector(".name"), start: performance.now(), kind: stage.dataset.look };
@@ -140,6 +172,7 @@ function mount(stage) {
   stages.push(o); return o;
 }
 document.querySelectorAll("[data-look]").forEach(mount);
+if (document.fonts) { document.fonts.load(FONT(100), "tradeGenome").then(() => { WORD = null; }).catch(() => {}); }
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const recolour = () => stages.forEach((o) => { o.C = null; if (still) o.paint(1.4); });
 new MutationObserver(recolour).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
