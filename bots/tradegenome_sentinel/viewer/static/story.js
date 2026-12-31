@@ -42,12 +42,6 @@ const Story = (() => {
 
   // doc 102: the steps seen so far, and the phase of the last one (the "now" of the story, live or in Replay)
   const PH = { forming: "FORMING", setup: "SETUP", pending: "PENDING", entered: "ENTERED", ended: "ENDED" };
-  // the phone's step line under the candles (legs.js): the step picked, else the last one that has happened
-  function stepNow() {
-    const a = seenSteps(); if (!a.length) return null;
-    const s = st.story.steps, x = st.sel != null && a.includes(s[st.sel]) ? s[st.sel] : a[a.length - 1], k = a.indexOf(x);
-    return { x, k, of: s.filter((q) => q.n).length, prev: k > 0 ? s.indexOf(a[k - 1]) : null, next: k < a.length - 1 ? s.indexOf(a[k + 1]) : null };
-  }
   const seenSteps = () => (st ? st.story.steps.filter((x) => x.n && seen(x.at || x.ms)) : []);
   const curStep = () => { const v = seenSteps(); return v.length ? v[v.length - 1] : null; };
 
@@ -601,7 +595,7 @@ const Story = (() => {
       const P = s.position, t = Math.min(S.asOf * 1000 + 60000, Date.now()), lp = livePaper();
       if (multi(s)) {
         const L = Legs.norm(P), at = Legs.now(), ended = L.end_ms != null && at >= L.end_ms, net = ended ? L.net_inr : Legs.liveNet(st.id), v = net != null ? net : Legs.sum(L, at).t;
-        if (at >= L.start_ms && !(Legs.phone() && Legs.on())) label(`${ended ? "Result" : "P&L now"} ${Legs.inr(v)} ${net != null ? "after" : "before"} charges`, 8, 14 + floatH(), v < 0 ? PAL.k("stop") : PAL.k("go"), false);
+        if (at >= L.start_ms) label(`${ended ? "Result" : "P&L now"} ${Legs.inr(v)} ${net != null ? "after" : "before"} charges`, 8, 14 + floatH(), v < 0 ? PAL.k("stop") : PAL.k("go"), false);
       } else if (lp && lp.net_inr != null) label(`P&L now ${inr(lp.net_inr)} after charges`, 8, 14 + floatH(), lp.net_inr < 0 ? PAL.k("stop") : PAL.k("go"), false);
       else if (t >= P.start_ms) {
         const ended = P.end_ms != null && t >= P.end_ms, v = ended && P.net != null ? P.net : pnlAt(P, t);
@@ -1202,6 +1196,6 @@ const Story = (() => {
 
   function setup(o) { Object.assign(opt, o); }
 
-  return { setup, open, openReplay, close, on, range, ended, replay, stepNow, focus: (i) => focus(i), marks, lines, draw, panel, frame, refresh, prices, headroom, prefetch, free: () => free(), get id() { return st && st.id; }, get story() { return st && st.story; } };
+  return { setup, open, openReplay, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, headroom, prefetch, free: () => free(), get id() { return st && st.id; }, get story() { return st && st.story; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;

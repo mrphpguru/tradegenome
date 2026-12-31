@@ -592,10 +592,10 @@ function deckLevels() {
   // an exchange market's own levels, as gold's Asian range (owner 7 Dec 2026: the NIFTY footer was empty): the day's
   // opening range and the previous day's high / low / close
   if (S.exch) {
-    const words = innerWidth <= 760 ? plainLevel : (n) => n, lv = exchLevels(S.asOf), today = lv.map((x) => istDay(x.from)).sort().pop();
+    const lv = exchLevels(S.asOf), today = lv.map((x) => istDay(x.from)).sort().pop();
     for (const x of lv.filter((y) => istDay(y.from) === today)) {
-      if (x.kind === "pd") out.push({ price: x.h, name: words("PDH"), id: null }, { price: x.l, name: words("PDL"), id: null }, { price: x.c, name: words("PDC"), id: null });
-      else out.push({ price: x.h, name: words(`${x.name} H`), id: null }, { price: x.l, name: words(`${x.name} L`), id: null });
+      if (x.kind === "pd") out.push({ price: x.h, name: "PDH", id: null }, { price: x.l, name: "PDL", id: null }, { price: x.c, name: "PDC", id: null });
+      else out.push({ price: x.h, name: `${x.name} H`, id: null }, { price: x.l, name: `${x.name} L`, id: null });
     }
   }
   return out;
@@ -688,12 +688,11 @@ const inrS = (v) => `${v < 0 ? "−" : "+"}₹${Math.abs(Math.round(v)).toLocale
 function paperOpen() { return S.paper ? S.paper.versions.filter((v) => v.status === "open") : []; }
 function rsiNow() { const r = S.paper && S.paper.rsi; return r && r.length ? r[r.length - 1] : null; }
 function paperLine() {
-  if (innerWidth <= 760 && S.view === "analysis") return "";  // Analysis is the market only: a trade stands in Trading and in Story
-  if (innerWidth <= 760 && typeof Story !== "undefined" && Story.on() && Legs.on()) return '<span class="mute">Pull up for every step, each option and the money day by day.</span>';
   const id = typeof Legs !== "undefined" ? Legs.shown() : null, mine = id && Legs.on() && Legs.mineOf(id);
-  if (mine && mine.ends) return `${innerWidth <= 760 ? "<b>Nothing for you to do.</b> " : ""}<span class="mute">${esc(innerWidth <= 760 ? mine.ends.replace(/, ([^,]+) or when every leg has closed by its own rule\.$/, " or $1.") : mine.ends)}</span>`;  // two lines on a phone: each option's own row says its stop. Its name and money stand under the candles: here what ends it
-  if (innerWidth <= 760 && typeof Legs !== "undefined" && Legs.idle()) return '<b>Nothing for you to do.</b> <span class="mute">No trade is open.</span>';
-  if (innerWidth <= 760 && mine && mine.state === "over") return `<b>Finished for today.</b> <span class="mute">${esc(mine.say)}</span>`;
+  const now = innerWidth <= 760 && typeof Legs !== "undefined" && Legs.acting();  // a phone's Trading view: what to do, and what ends the trade in two lines (each option's own row says its stop)
+  if (mine && mine.ends) return `${now ? "<b>Nothing for you to do.</b> " : ""}<span class="mute">${esc(now ? mine.ends.replace(/, ([^,]+) or when every leg has closed by its own rule\.$/, " or $1.") : mine.ends)}</span>`;  // its name and money stand under the candles
+  if (now && Legs.idle()) return '<b>Nothing for you to do.</b> <span class="mute">No trade is open.</span>';
+  if (now && mine && mine.state === "over") return `<b>Finished for today.</b> <span class="mute">${esc(mine.say)}</span>`;
   const v = id ? paperOpen().find((x) => x.story === id) : paperOpen()[0];  // the trade picked under the candles (doc 116-3)
   if (!v) {  // no RSI 52/32 trade: this market's first open builder or paper trade
     const t = S.mode === "live" && ((id && Legs.mineOf(id)) || S.trades.find((x) => x.market === CMD.key && x.state === "open"));
@@ -4631,8 +4630,6 @@ function drawPeriods(ctx, tsc, paneW, paneH, sec) {
   });
   ctx.restore();
 }
-// a phone says a level in words (owner 31 Dec 2026: "what is those line not clear")
-const plainLevel = (n) => ({ PDH: "Yesterday high", PDL: "Yesterday low", PDC: "Yesterday close" }[n] || n.replace("OR 15m H", "Opening high").replace("OR 15m L", "Opening low").replace("OR 1h H", "First hour high").replace("OR 1h L", "First hour low"));
 function drawExchSessions(bg, fg, clock, o) {
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = $("chart").clientHeight - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -4690,7 +4687,7 @@ function drawExchSessions(bg, fg, clock, o) {
       for (const [px, name] of rows) {
         const y = candles.priceToCoordinate(+px); if (y === null) continue;
         fg.beginPath(); fg.moveTo(Math.max(a, 0), y); fg.lineTo(Math.min(e, paneW), y); fg.stroke();
-        if (tight) { names.push({ y, name: paneW < 420 ? plainLevel(name) : name.replace("OR 15m", "OR15").replace("OR 1h", "OR1h"), col: fg.strokeStyle, r: L.kind === "pd" ? 0 : L.name === "OR 15m" ? 1 : 2 }); continue; }
+        if (tight) { names.push({ y, name: name.replace("OR 15m", "OR15").replace("OR 1h", "OR1h"), col: fg.strokeStyle, r: L.kind === "pd" ? 0 : L.name === "OR 15m" ? 1 : 2 }); continue; }
         const label = `${name} ${(+px).toFixed(DP)}`, w = fg.measureText(label).width + 4, lx = Math.min(Math.max(a + 4, 2), paneW - w - 6);
         let ly = y - 3;
         while (placed.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += 12;
