@@ -691,7 +691,7 @@ function paperLine() {
   if (innerWidth <= 760 && S.view === "analysis") return "";  // Analysis is the market only: a trade stands in Trading and in Story
   if (innerWidth <= 760 && typeof Story !== "undefined" && Story.on() && Legs.on()) return '<span class="mute">Pull up for every step, each option and the money day by day.</span>';
   const id = typeof Legs !== "undefined" ? Legs.shown() : null, mine = id && Legs.on() && Legs.mineOf(id);
-  if (mine && mine.ends) return `${innerWidth <= 760 ? "<b>Nothing for you to do.</b> " : ""}<span class="mute">${esc(mine.ends)}</span>`;  // its name and money stand under the candles: here what ends it
+  if (mine && mine.ends) return `${innerWidth <= 760 ? "<b>Nothing for you to do.</b> " : ""}<span class="mute">${esc(innerWidth <= 760 ? mine.ends.replace(/, ([^,]+) or when every leg has closed by its own rule\.$/, " or $1.") : mine.ends)}</span>`;  // two lines on a phone: each option's own row says its stop. Its name and money stand under the candles: here what ends it
   const v = id ? paperOpen().find((x) => x.story === id) : paperOpen()[0];  // the trade picked under the candles (doc 116-3)
   if (!v) {  // no RSI 52/32 trade: this market's first open builder or paper trade
     const t = S.mode === "live" && ((id && Legs.mineOf(id)) || S.trades.find((x) => x.market === CMD.key && x.state === "open"));

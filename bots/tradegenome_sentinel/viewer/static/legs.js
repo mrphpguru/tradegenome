@@ -266,9 +266,10 @@ const Legs = (() => {
     }
     u.el.querySelectorAll(".lgleg").forEach((r) => {
       const ls = L[+r.dataset.l], seen = ls.filter((l) => l.open_ms <= T), c = seen[seen.length - 1] || ls[0], sh = shut(c, T), v = seen.reduce((a, l) => a + pl(l, T), 0);
-      const q = c.strike != null && seen.length && !sh ? under(P, T) : null;
+      const q = c.strike != null && seen.length && !sh ? under(P, T) : null, stop = seen.length && !sh ? last(c.stop, T) : null;
+      const lost = seen.length > 1 ? seen.slice(0, -1).reduce((a, l) => a + pl(l, T), 0) : 0;  // the row's money holds the earlier tries too: said, or the prices do not add up
       put(r.querySelector(".n"), `${verb(c)} ${short(c)}`);
-      put(r.querySelector("small"), c.role === "hedge" ? "your insurance" : q == null ? "" : `${P.und} is ${Math.round(Math.abs(q - c.strike)).toLocaleString("en-IN")} ${q < c.strike ? "below" : "above"}`);
+      put(r.querySelector("small"), c.role === "hedge" ? "your insurance" : stop ? `${seen.length > 1 ? `in again after ${inr(lost)}, ` : ""}stop at ${num2(stop[1])}` : q == null ? "" : `${P.und} is ${Math.round(Math.abs(q - c.strike)).toLocaleString("en-IN")} ${q < c.strike ? "below" : "above"}`);
       put(r.querySelector("span"), !seen.length ? "not open yet" : sh ? waits(ls, T) ? "closed, waits to enter again" : "closed" : blind(c, T) ? `in at ${num2(c.open_px)}` : `${num2(c.open_px)} → ${num2(px(c, T))}`);
       put(r.querySelector(".v"), !seen.length ? "" : blind(c, T) ? "–" : inr(v), "v " + cls(v));
     });
@@ -424,7 +425,7 @@ const Legs = (() => {
     const by = new Map(); let ups = 0, downs = 0;
     for (const l of P.legs) if (l.strike != null && l.open_ms <= T0) by.set(l.strike, [...(by.get(l.strike) || []), l]);
     for (const [k, ls] of by) {
-      const on = ls.some((l) => !shut(l, T0)), y = candles.priceToCoordinate(k), col = on ? PAL.k("accent") : C.ink2, t = phone() ? `${verb(ls[0])} ${k.toLocaleString("en-IN")}` : `${k.toLocaleString("en-IN")} strike`;
+      const on = ls.some((l) => !shut(l, T0)), y = candles.priceToCoordinate(k), col = on ? PAL.k("accent") : C.ink2, t = phone() ? `${verb(ls[0])} ${new Set(ls.map((l) => l.cp)).size > 1 && now_() ? "both " : ""}${k.toLocaleString("en-IN")}` : `${k.toLocaleString("en-IN")} strike`;
       if (ends_ && y != null && y > ph * 0.78 - 8) continue;  // the RSI strip is there: the option's own row says how far it is
       if (y == null || y < 4 || y > ph - 4) {  // off the chart: its price at that edge, the price axis is never widened for it
         if (phone()) continue;  // the option's own row under the candles names it
@@ -461,7 +462,7 @@ const Legs = (() => {
   const shown = () => (S.mode !== "live" ? null : typeof Story !== "undefined" && Story.on() ? (opens().some((t) => idOf(t) === Story.id) ? Story.id : null) : S.view === "trading" ? idOf(open_()) : null);
   // a phone's Trading view with a trade: only what matters to that trade now, so the day's levels stay in Analysis
   const now_ = () => phone() && !!u.P && !u.off && S.view === "trading" && S.mode === "live";
-  const chosen = () => (u.chose && S.view === "trading" ? shown() : null);
+  const chosen = () => ((u.chose || now_()) && S.view === "trading" ? shown() : null);
   return { shown, chosen, busy, acting: now_, phone, norm, px, pl, sum, series, lanes, say, box, idOf, liveNet, mineOf, quote, now, draw, init, on: () => !!u.P, long: () => !!u.P && sec() >= 14400, inr, cls };
 })();
 if (typeof module !== "undefined") module.exports = Legs;
