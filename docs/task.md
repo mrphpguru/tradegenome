@@ -25,6 +25,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 ## Waiting for the owner
 | What | Where |
 |---|---|
+| His yes to the animated loader (mockup 138); built, not live | memory `one-loader`, TODO 31 Dec |
 | Mockup 130 "Why it loses" and two stricter search checks (enter one minute later, leave out thin-price days) | `AiBot/TradeGenomeSentinel/mockups/README.md`, TODO 27 Dec |
 | Should the final exam judge by profit and worst fall, his rule for best, instead of profit only | TODO 27 Dec 20:45, `publiclab/search.py exam` |
 | His look at the new Story of a multi-leg trade (mockup 131, built 27 Dec) | SB-5 §4 |

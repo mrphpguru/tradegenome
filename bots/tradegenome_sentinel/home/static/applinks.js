@@ -41,6 +41,9 @@ const AppLinks = (() => {
     document.head.appendChild(l);
   }
   const home = (rest = "/") => at(start.port, rest);
+  const loader = document.createElement("script");  // the one waiting screen (tgloader.js), from the home page's folder on every page
+  loader.src = home("/tgloader.js"); loader.async = true;
+  document.head.appendChild(loader);
   const journal = svc.find((s) => s.id === "journal");
   // The bottom bar (owner 19 Nov): inside the app only, on every Sentinel page. Markets / Alerts act on the market in
   // view (its sheet, its alerts drawer); elsewhere they go to those parts of the home page.

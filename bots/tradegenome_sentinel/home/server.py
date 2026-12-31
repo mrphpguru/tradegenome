@@ -809,7 +809,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, json.dumps(TODAY.get(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/coach/trades":  # the charts' coach card and market list read the same trades as Today
                 return self.reply(200, json.dumps({"trades": coach_trades(STATE.payload().get("markets") or [], int(time.time() * 1000))}, default=str).encode("utf-8"), TYPES[".json"])
-            if path in ("/tg.css", "/tgshell.js"):
+            if path in ("/tg.css", "/tgshell.js", "/tgloader.js"):
                 return self.reply(200, (STATIC / path[1:]).read_bytes(), TYPES[path[path.rindex("."):]])
             if path == "/applinks.js":
                 return self.reply(200, appmap.js().encode("utf-8"), TYPES[".js"])

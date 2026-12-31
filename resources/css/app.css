@@ -586,3 +586,7 @@ div.tg-lg-head, .tg-lg-head[aria-expanded=true] { background: var(--tg-s2); }
   .tg-find-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; } .tg-find section { margin-top: 3.5rem; } .tg-find-months { font-size: .875rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tg-find .dot, .tg-find .eye { transition: none; animation: none; } }
+
+/* wire:navigate shows the one loader (tgloader.js), so Livewire's own line at the top is hidden. Its switch (navigate.show_progress_bar)
+   stops Livewire 3.8 from starting at all ("Alpine is not defined"). */
+#nprogress { display: none; }

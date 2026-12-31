@@ -30,6 +30,7 @@ the docs named below. Correct this page when something below changes, especially
   last section), owner's yes 11:16 IST; only `sentinel-feedwatch` restarted. It shows as a staged change in the live copy: normal, a fast-forward to
   main takes it over (if `pages.py` changed again on main: `git restore --staged --worktree` that file first). Same way since 11:26 IST:
   `ops/slow_report.py` + `ops/linux/run_slow_tests.sh` (what a failed test night means; no service restarted).
+- **On main, not live (31 Dec):** the one animated loader (mockup 138), waits for the owner's yes. A deploy that includes it before then shows it to him unasked; it needs `npm run build` and a `sentinel@home` restart.
 - **On main, not live (30 Dec):** two database readers moved out of `context/`, same results (TODO 30 Dec); they go with the next deploy.
 - For NSE/MCX orders read **doc 115 §0** (take-over page: state, on, off, missing).
 

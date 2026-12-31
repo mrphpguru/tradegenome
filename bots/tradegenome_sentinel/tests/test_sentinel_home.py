@@ -161,3 +161,23 @@ def test_every_page_takes_the_one_light_dark_rule_from_tgtheme_js():
     root = Path(home.STATIC).parents[1]
     for f in list(root.glob("*/static/*.html")):
         assert 'localStorage.getItem("tg.theme")' not in f.read_text(encoding="utf-8"), f"{f.name} keeps its own theme copy"
+
+
+def test_the_one_loader_is_on_every_page_and_draws_the_logo_of_the_launch_screen():
+    """Owner 31 Dec 2026: one animated loader for every tap that waits (home/static/tgloader.js). The logo's shapes are also in
+    tgshell.js (launch) and test-wait.js (backtests): a changed logo must change in all three."""
+    import re
+    from bots.tradegenome_sentinel import appmap
+    from bots.tradegenome_sentinel.home import server as home
+    root = home.STATIC.parents[3]
+    loader = (home.STATIC / "tgloader.js").read_text(encoding="utf-8")
+    assert '"/tgloader.js"' in (home.STATIC.parent / "server.py").read_text(encoding="utf-8")
+    assert 'home("/tgloader.js")' in appmap.js()
+    for page in ("app.js", "lab.js"):
+        assert "home/static/tgloader.js" in (root / "resources" / "js" / page).read_text(encoding="utf-8")
+    assert not re.findall(r"#[0-9a-fA-F]{6}\b|rgba?\(", loader)  # the page's own tokens only
+    lids = re.findall(r"M(?:193|318) 192Q[^\"'Z]+Z", loader)[:2]
+    candles = re.search(r"\[\[205, .*?\]\]", loader).group()
+    for other in (home.STATIC / "tgshell.js", root / "resources" / "js" / "test-wait.js"):
+        text = other.read_text(encoding="utf-8")
+        assert all(d in text for d in lids) and candles in text, other.name

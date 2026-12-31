@@ -1,5 +1,7 @@
 // Public strategy lab (doc 111, mockup 111 v2): overlays, theme and share copy. A trade's replay is its own page
 // (lab-story.js: Sentinel's Story view on a real chart).
+import '../../bots/tradegenome_sentinel/home/static/tgloader.js';
+
 const $ = (s, r = document) => r.querySelector(s);
 
 function openOverlay(id) {
