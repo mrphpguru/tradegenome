@@ -204,7 +204,9 @@ const Legs = (() => {
     for (const w of [60, 300, 700, 1500]) setTimeout(go, w);  // the page moves the chart itself for a moment after a new candle size
     build();
   }
+  const shutAny = (P, t) => P.legs.some((l) => shut(l, t));
   const slim = (P) => innerWidth <= 760 || innerHeight < 640 || lanes(P).length > 4;  // no room for every row: one row, picked by its tab
+  const phone = () => innerWidth <= 760;  // the bar is one line there: the span and Hide live in the All list, so the candles keep the height
   const chips = (o) => `<span class="lgopen" role="group" aria-label="Open trades">${o.map((t) => `<button type="button" data-id="${COACH.esc(idOf(t))}" class="${idOf(t) === u.cur.id ? "on" : ""}" aria-pressed="${idOf(t) === u.cur.id}" title="${COACH.esc(t.name)}"><span>${COACH.esc(brief(t.name))}</span><b></b></button>`).join("")}</span>`;
   const brief = (n) => n.replace(/, version (\S+)$/, " v$1").replace(/^NIFTY( 50)? (?=\S+ )/, "");
   const wire = () => { u.el.querySelectorAll(".lgopen button").forEach((x) => { x.onclick = () => choose(x.dataset.id); }); const on = u.el.querySelector(".lgopen .on"); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 40; };
@@ -220,22 +222,25 @@ const Legs = (() => {
     const one = slim(P), L = lanes(P), sp = spans(P), nm = (ls) => `${verb(ls[0])} ${COACH.esc(ls[0].name)}`;
     if (u.tab > L.length) u.tab = 0;
     el.className = one ? "one" : "";
+    if (phone()) el.className += " ph";
     const row = (k, n) => `<div class="lgrow${k ? (L[k - 1][0].cp === "future" ? " fut" : "") : " money"}" data-r="${k}"><div class="h"><b class="n">${n}</b><b class="v"></b><span></span></div><canvas></canvas></div>`;
     const href = document.getElementById("multibtn");
     el.innerHTML = `<div class="lgbar">${o.length ? chips(o) : ""}<button type="button" class="pick${o.length ? " more" : ""}" aria-haspopup="true" aria-label="All trades" title="${o.length ? "Every trade, also the closed ones" : "Pick another trade"}"></button>` +
-      (sp.length ? `<span class="lgspan" role="group" aria-label="How much of the trade to show">${sp.map(([w], i) => `<button type="button" data-i="${i}" class="${i === u.sp ? "on" : ""}">${w}</button>`).join("")}</span>` : "") +
+      (sp.length && !phone() ? `<span class="lgspan" role="group" aria-label="How much of the trade to show">${sp.map(([w], i) => `<button type="button" data-i="${i}" class="${i === u.sp ? "on" : ""}">${w}</button>`).join("")}</span>` : "") +
       `<span class="st"></span>${o.length ? "" : '<b class="tot"></b>'}${href && href.href && innerWidth > 760 ? `<a class="mv" href="${COACH.esc(href.href)}" title="Several charts on one screen">⊞ Multi view</a>` : ""}` +
-      `<button type="button" class="hide" aria-label="${u.off ? "Show" : "Hide"} the legs" title="${u.off ? "Show" : "Hide"} the legs">${u.off ? "▴" : "▾"}</button></div>` +
+      (phone() ? "" : `<button type="button" class="hide" aria-label="${u.off ? "Show" : "Hide"} the legs" title="${u.off ? "Show" : "Hide"} the legs">${u.off ? "▴" : "▾"}</button>`) + "</div>" +
       (u.off ? "" : one ? `<div class="lgtabs"><button type="button" data-k="0">Your money<b></b></button>${L.map((ls, i) => `<button type="button" data-k="${i + 1}">${COACH.esc(short(ls[0]))}<b></b></button>`).join("")}</div>${row(u.tab, u.tab ? nm(L[u.tab - 1]) : "Your money")}`
         : L.map((ls, i) => row(i + 1, nm(ls))).join("") + row(0, "Your money"));
     wire();
     el.querySelectorAll(".lgspan button").forEach((x) => { x.onclick = () => span(+x.dataset.i); });
     el.querySelectorAll(".lgtabs button").forEach((x) => { x.classList.toggle("on", +x.dataset.k === u.tab); x.onclick = () => { u.tab = +x.dataset.k; build(); }; });
-    el.querySelector(".hide").onclick = () => { u.off = !u.off; try { keepSet("tg.legs", u.off ? "off" : "on"); } catch { /* this visit only */ } build(); };
+    const hd = el.querySelector(".hide"); if (hd) hd.onclick = hide;
     el.querySelector(".pick").onclick = (e) => { e.stopPropagation(); if (u.pop && !u.pop.hidden) closeList(); else openList(e.currentTarget); };
     const on = el.querySelector(".lgtabs .on"); if (on) on.parentElement.scrollLeft = on.offsetLeft - 60;
     fit(); scheduleSessions();
   }
+
+  function hide() { u.off = !u.off; try { keepSet("tg.legs", u.off ? "off" : "on"); } catch { /* this visit only */ } build(); scheduleSessions(); }
 
   // the trades of this market with several legs. The list stands on the page itself: no box can cut it, no redraw closes it
   function openList(btn) {
@@ -244,6 +249,8 @@ const Legs = (() => {
       document.addEventListener("click", (e) => { if (e.isTrusted && !u.pop.contains(e.target) && !u.el.contains(e.target)) closeList(); });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeList(); });
       u.pop.onclick = (e) => {
+        const a = e.target.closest("[data-i], [data-hide]");
+        if (a) { closeList(); if (a.dataset.i != null) span(+a.dataset.i); else hide(); return; }
         const x = e.target.closest("[data-id]"); if (!x) return;
         closeList(); u.sp = null;
         const t = mineOf(x.dataset.id);
@@ -255,6 +262,10 @@ const Legs = (() => {
       const rows = list().map((t) => ({ id: idOf(t), name: t.name, v: t.inr, what: `${t.state === "over" ? "Trade over" : `${t.legs.filter((l) => l.open).length} legs open`} · ${t.tag}` }));
       if (u.cur && !rows.some((r) => r.id === u.cur.id)) rows.unshift({ id: u.cur.id, name: title(), v: u.P && u.P.end_ms != null && now() >= u.P.end_ms ? u.P.net_inr : null, what: u.cur.s.head || "" });
       u.pop.innerHTML = rows.map((r) => `<button type="button" data-id="${COACH.esc(r.id)}" aria-current="${!!u.cur && r.id === u.cur.id}"><b>${COACH.esc(r.name)}</b>${r.v == null ? "" : `<b class="v ${cls(r.v)}">${inr(r.v)}</b>`}<small>${COACH.esc(r.what)}</small></button>`).join("");
+      if (phone() && u.P) {
+        const sp = spans(u.P);
+        u.pop.innerHTML += (sp.length && !u.off ? `<div class="lgspan" role="group" aria-label="How much of the trade to show">${sp.map(([w], i) => `<button type="button" data-i="${i}" class="${i === u.sp ? "on" : ""}">${w}</button>`).join("")}</div>` : "") + `<button type="button" class="lghide" data-hide="1">${u.off ? "Show" : "Hide"} the legs under the chart</button>`;
+      }
       const q = btn.getBoundingClientRect();
       u.pop.style.left = `${Math.max(12, Math.min(q.left, innerWidth - u.pop.offsetWidth - 12))}px`; u.pop.style.top = `${Math.max(12, q.top - u.pop.offsetHeight - 6)}px`;
     };
@@ -281,10 +292,10 @@ const Legs = (() => {
     const after = done || net != null;
     const o = many();
     put(el.querySelector(".pick"), o.length ? "All ▾" : `${title()} ▾`);
-    for (const t of o) { const q = [...el.querySelectorAll(".lgopen button")].find((x) => x.dataset.id === idOf(t)), v = idOf(t) === c.id && u.hover == null ? tot : liveNet(idOf(t)); if (q) put(q.querySelector("b"), v == null ? "" : inr(v), cls(v || 0)); }
+    for (const t of o) { const q = [...el.querySelectorAll(".lgopen button")].find((x) => x.dataset.id === idOf(t)), v = idOf(t) === c.id && u.hover == null ? tot : liveNet(idOf(t)); if (q) put(q.querySelector("b"), v == null ? `${t.legs.filter((l) => l.open).length} legs open` : inr(v), v == null ? "na" : cls(v)); }
     put(el.querySelector(".st"), `${before ? "Not open yet" : done ? "Trade over, after charges" : `${n} leg${n === 1 ? "" : "s"} open, ${after ? "after" : "before"} charges`}${u.hover != null ? ` · at ${dn(day(T))}, ${clock(T)}` : ""}`);
     put(el.querySelector(".tot"), before ? "" : inr(tot), "tot " + cls(tot));
-    el.querySelectorAll(".lgtabs button").forEach((x) => { const v = +x.dataset.k ? val(L[+x.dataset.k - 1]) : tot; put(x.querySelector("b"), before ? "" : inr(v), cls(v)); });
+    el.querySelectorAll(".lgtabs button").forEach((x) => { const v = +x.dataset.k ? val(L[+x.dataset.k - 1]) : tot; put(x.querySelector("b"), before || (!+x.dataset.k && phone()) ? "" : inr(v), cls(v)); });  // on a phone the total stands once, in the bar
     if (u.off) return over(null);
     const C = { ink: PAL.k("ink"), ink2: PAL.k("ink-2"), ink3: PAL.k("ink-3"), go: PAL.k("go"), stop: PAL.k("stop") };
     const line = (g, pts, col, w, dash = []) => { if (pts.length < 2) return; g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); g.setLineDash([]); };
@@ -300,7 +311,7 @@ const Legs = (() => {
       const scale = (vs) => { const lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo) * 0.08 || 0.5; return (q) => 3 + ((hi + pad - q) / (hi - lo + 2 * pad)) * (H - 6); };
       if (!k) {
         put(V, before ? "" : inr(tot), "v " + cls(tot));
-        put(sm, before ? "" : done ? `${inr(m.t)} from the legs${P.charges ? `, −₹${Math.round(P.charges).toLocaleString("en-IN")} charges` : ""}` : `Closed legs ${inr(m.c)}, open legs ${inr(m.o)}${after ? ", less charges" : ""}`);
+        put(sm, before ? "" : done ? `${inr(m.t)} from the legs${P.charges ? `, −₹${Math.round(P.charges).toLocaleString("en-IN")} charges` : ""}` : phone() ? `${m.c || shutAny(P, T) ? `Closed ${inr(m.c)} · open` : "Open legs"} ${inr(m.o)}${after ? ", less charges" : ""}` : `Closed legs ${inr(m.c)}, open legs ${inr(m.o)}${after ? ", less charges" : ""}`);
         if (!pic) return;
         start();
         const all = series(P).filter((x) => x[0] <= T0), Q = P.limits, Y = scale([0, ...all.map((x) => x[1]), ...(Q.loss ? [-Q.loss] : []), ...(Q.profit ? [Q.profit] : [])]), z = Math.min(T0, P.end_ms != null ? P.end_ms : T0);
@@ -318,7 +329,7 @@ const Legs = (() => {
       put(row.querySelector(".n"), `${verb(ls[0])} ${(cur || ls[0]).name}${seen.length > 1 && !swap ? (seen.length === 2 ? ", a second time" : `, ${seen.length} times`) : ""}`);
       put(V, cur ? inr(v) : "", "v " + cls(v));
       put(sm, !cur ? "Not open yet" : cur.cp === "future" ? `Entry ${rs(cur.open_px)}, ${sh ? "exit" : "now"} ${rs(px(cur, T))}. Its picture is the candles above: the shaded part`
-        : `${swap ? `replaced ${seen.length - 1} time${seen.length > 2 ? "s" : ""} · ` : ""}Entry ${rs(cur.open_px)}, ${sh ? `exit ${rs(px(cur, T))}${w ? w.price != null ? `, again at ${rs(w.price)}` : ", waits to enter again" : ""}` : `now ${rs(px(cur, T))}${st ? `, stop ${rs(st[1])}` : ""}`}${u0 != null && u1 != null ? ` · From strike: ${away(u0)} at start, ${away(u1)} ${sh ? "at close" : "now"}` : ""}`);
+        : `${swap ? `replaced ${seen.length - 1} time${seen.length > 2 ? "s" : ""} · ` : ""}${phone() && !sh ? `${rs(cur.open_px)} → ` : `Entry ${rs(cur.open_px)}, `}${sh ? `exit ${rs(px(cur, T))}${w ? w.price != null ? `, again at ${rs(w.price)}` : ", waits to enter again" : ""}` : `${phone() ? "" : "now "}${rs(px(cur, T))}${st ? `, stop ${rs(st[1])}` : ""}`}${u0 != null && u1 != null ? phone() ? ` · ${away(u1)}${sh ? " at close" : ""}` : ` · From strike: ${away(u0)} at start, ${away(u1)} ${sh ? "at close" : "now"}` : ""}`);
       if (!pic) return;
       start();
       const shown = ls.filter((l) => l.open_ms <= T0), tg = [];
@@ -339,6 +350,18 @@ const Legs = (() => {
       stop(); tags(g, H, tg);
     });
     over({ P, X, T0, W0, line, C });
+    if (chart.options().height !== $("chart").clientHeight) { fit(); requestAnimationFrame(scheduleSessions); }  // measured again with the words in: a fuller row must never cover the time axis
+  }
+
+  // the heights the strike names take by the price axis: the day's level names (app.js) keep clear of them
+  function busy(ph) {
+    if (!u.P || u.off) return [];
+    let ups = 0, downs = 0;
+    return [...new Set(u.P.legs.filter((l) => l.strike != null && l.open_ms <= now()).map((l) => l.strike))].map((k) => {
+      const y = candles.priceToCoordinate(k);
+      if (y == null || y < 4 || y > ph - 4) return k > (candles.coordinateToPrice(ph / 2) || 0) ? 15.5 + ups++ * 22 : ph - 18.5 - downs++ * 22;
+      return Math.max(10, Math.min(ph - 24, y));
+    });
   }
 
   // on the candles: a strike from its leg's entry to its close, named once; a future's gain and loss shaded on the candles
@@ -366,8 +389,9 @@ const Legs = (() => {
       const x1 = X(Math.min(...ls.map((l) => l.open_ms))), x2 = X(on ? T0 : Math.max(...ls.map((l) => l.close_ms)));
       if (x1 == null || x2 == null || x2 < 0 || x1 > W0) continue;
       line(g, [[x1, y], [x2, y]], col, 1.6, [6, 4]);
-      const w = g.measureText(t).width, tx = Math.max(6, Math.min(W0 - w - 8, x2 - w - 4));
-      g.fillStyle = PAL.k("s1"); g.globalAlpha = 0.85; g.fillRect(tx - 3, y + 4, w + 6, 16); g.globalAlpha = 1; g.fillStyle = col; g.fillText(t, tx, y + 16);
+      const w = g.measureText(t).width, x = W0 - w - 14, ty = Math.max(10, Math.min(ph - 24, y));  // its name by the price axis, never on the candles
+      if (x2 < x) line(g, [[x2, y], [x, y]], col, 1, [2, 4]);
+      g.fillStyle = PAL.k("s1"); g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.roundRect(x - 6, ty - 9.5, w + 12, 19, 5); g.fill(); g.stroke(); g.fillStyle = col; g.fillText(t, x, ty + 4);
     }
     g.restore();
   }
@@ -390,6 +414,6 @@ const Legs = (() => {
   // the trade Trading shows now; chosen(): only when the trader picked it there, so the Story button opens that one
   const shown = () => (S.mode !== "live" ? null : typeof Story !== "undefined" && Story.on() ? (opens().some((t) => idOf(t) === Story.id) ? Story.id : null) : S.view === "trading" ? idOf(open_()) : null);
   const chosen = () => (u.chose && S.view === "trading" ? shown() : null);
-  return { shown, chosen, norm, px, pl, sum, series, lanes, say, box, idOf, liveNet, mineOf, quote, now, draw, init, on: () => !!u.P, long: () => !!u.P && sec() >= 14400, inr, cls };
+  return { shown, chosen, busy, norm, px, pl, sum, series, lanes, say, box, idOf, liveNet, mineOf, quote, now, draw, init, on: () => !!u.P, long: () => !!u.P && sec() >= 14400, inr, cls };
 })();
 if (typeof module !== "undefined") module.exports = Legs;

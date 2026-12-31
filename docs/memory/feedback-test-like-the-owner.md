@@ -15,3 +15,7 @@ things are taken care".
 **How to apply:** never loosen the SQLite-only guard in tests/TestCase.php; add a browser script beside
 tests/e2e/save_and_backtest.* for each new flow; it uses temp storage (tests/e2e/server.php) and refuses any database not
 named tg_test…, the live checkout and a cached config. SYSTEM_CODING §2 item 5, START_HERE thumb rule.
+
+**31 Dec 2026 (his picture of the leg rows: "See how unprofessional"):** a phone check uses the height his browser really leaves,
+360 x 700 (and 360 x 640), not 780; with the candle size he uses (1H), two trades open, and a check that the candles
+keep the biggest share of the screen. Names never stand on candles.

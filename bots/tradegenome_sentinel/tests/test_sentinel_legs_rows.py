@@ -203,6 +203,13 @@ def test_the_trader_picks_which_open_trade_the_trading_view_shows():
     assert got[7:] == ["a", None]  # his trade closed: the next open one; Replay has no open trade
 
 
+def test_a_version_0_2_paper_trade_has_one_id_everywhere():
+    server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
+    live = (STATIC.parents[1] / "alerts" / "rsi5232_live.py").read_text(encoding="utf-8")
+    assert 'key=(f"{tag}:" if tag else "")' in live  # the record's key names the version ...
+    assert """sid = f"rsi5232|{pos['key']}\"""" in server  # ... so the page's id is that key, never the version twice (31 Dec: no money on v0.2)
+
+
 def test_the_page_and_the_server_carry_it():
     page = (STATIC / "index.html").read_text(encoding="utf-8")
     assert page.index("legs.js") < page.index('"story.js"') < page.index('"app.js"') and 'href="legs.css"' in page

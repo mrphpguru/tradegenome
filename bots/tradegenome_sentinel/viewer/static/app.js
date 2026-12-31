@@ -404,6 +404,7 @@ function render() {
   marks.sort((a, b) => a.time - b.time);
   // Markers on one candle and side merge into one chip (tradeview.js); each keeps a plain-language tip for the hover.
   const merged = TVOK ? TV.mergeMarkers(marks) : marks;
+  if (trading && innerWidth <= 760 && typeof Legs !== "undefined" && Legs.shown()) for (const m of merged) { m.tips = m.tips || [m.tip || m.text]; m.text = ""; }  // a phone with a trade's legs: the arrow stays, its words on a tap
   S.markTips = new Map(merged.map((m) => [`tv:${m.time}|${m.position}`, m.tips || [m.tip || m.text]]));
   candles.setMarkers(merged.map((m, i) => [{ time: m.time, position: m.position, color: m.color, shape: m.shape,
     text: m.text, id: `tv:${m.time}|${m.position}` }, i]).sort((a, b) => a[0].time - b[0].time || a[1] - b[1]).map(([m]) => m));
@@ -686,7 +687,9 @@ const inrS = (v) => `${v < 0 ? "−" : "+"}₹${Math.abs(Math.round(v)).toLocale
 function paperOpen() { return S.paper ? S.paper.versions.filter((v) => v.status === "open") : []; }
 function rsiNow() { const r = S.paper && S.paper.rsi; return r && r.length ? r[r.length - 1] : null; }
 function paperLine() {
-  const id = typeof Legs !== "undefined" ? Legs.shown() : null, v = id ? paperOpen().find((x) => x.story === id) : paperOpen()[0];  // the trade picked under the candles (doc 116-3)
+  const id = typeof Legs !== "undefined" ? Legs.shown() : null, mine = id && Legs.on() && Legs.mineOf(id);
+  if (mine && mine.ends) return `<span class="mute">${esc(mine.ends)}</span>`;  // its name and money stand under the candles: here what ends it
+  const v = id ? paperOpen().find((x) => x.story === id) : paperOpen()[0];  // the trade picked under the candles (doc 116-3)
   if (!v) {  // no RSI 52/32 trade: this market's first open builder or paper trade
     const t = S.mode === "live" && ((id && Legs.mineOf(id)) || S.trades.find((x) => x.market === CMD.key && x.state === "open"));
     return t ? `<b>📄 ${esc(t.name)}</b>${t.inr == null ? "" : ` · <b class="${COACH.cls(t.inr)}">${COACH.inr(t.inr)}</b>`}` : "";
@@ -4667,6 +4670,8 @@ function drawExchSessions(bg, fg, clock, o) {
   if ((o.or || o.pd) && !storyOn) {
     fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic"; fg.lineWidth = 1;
     const placed = taken.slice();  // labels never pile up (nor on the day labels): a label moves down until it overlaps none
+    const tight = paneW < 420 || paneH < 230, edge = paneW < 420 ? 5 : 78;  // a phone or a low chart (wide: left of the price lines' own names): short names by the price axis, never on the candles
+    const lanes = tight && typeof Legs !== "undefined" ? Legs.busy(paneH) : [], names = [];
     const today = exchLevels(clock).map((x) => istDay(x.from)).sort().pop();  // the clock's trading day only: a clean chart
     for (const L of exchLevels(clock).filter((x) => istDay(x.from) === today)) {
       if ((L.kind === "or" && !o.or) || (L.kind === "pd" && !o.pd)) continue;
@@ -4677,6 +4682,7 @@ function drawExchSessions(bg, fg, clock, o) {
       for (const [px, name] of rows) {
         const y = candles.priceToCoordinate(+px); if (y === null) continue;
         fg.beginPath(); fg.moveTo(Math.max(a, 0), y); fg.lineTo(Math.min(e, paneW), y); fg.stroke();
+        if (tight) { names.push({ y, name: name.replace("OR 15m", "OR15").replace("OR 1h", "OR1h"), col: fg.strokeStyle, r: L.kind === "pd" ? 0 : L.name === "OR 15m" ? 1 : 2 }); continue; }
         const label = `${name} ${(+px).toFixed(DP)}`, w = fg.measureText(label).width + 4, lx = Math.min(Math.max(a + 4, 2), paneW - w - 6);
         let ly = y - 3;
         while (placed.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += 12;
@@ -4685,7 +4691,14 @@ function drawExchSessions(bg, fg, clock, o) {
         fg.fillStyle = fg.strokeStyle; fg.fillText(label, lx, ly);
       }
     }
-    fg.setLineDash([]);
+    fg.textAlign = "right";
+    for (const q of names.sort((a, b) => a.r - b.r)) {  // the more important name keeps its place; one that would touch it is left out (its line stays)
+      if (q.y < 8 || q.y > paneH - 16 || lanes.some((v) => Math.abs(v - q.y) < 16) || names.some((k) => k.on && Math.abs(k.y - q.y) < 12)) continue;
+      q.on = true;
+      const w = fg.measureText(q.name).width;
+      fg.fillStyle = PAL.a("s1", 0.85); fg.fillRect(paneW - w - edge - 3, q.y - 6, w + 6, 12); fg.fillStyle = q.col; fg.fillText(q.name, paneW - edge, q.y + 3.5);
+    }
+    fg.textAlign = "left"; fg.setLineDash([]);
   }
   drawNamedRanges(bg, fg, X, paneW, paneH, S.drawn[0].t - 86400, clock);
   bg.restore(); fg.restore();

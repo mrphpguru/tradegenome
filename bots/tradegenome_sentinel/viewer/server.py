@@ -926,7 +926,7 @@ class Handler(BaseHTTPRequestHandler):
             pos = r.get("pos") or {}
             item = {"version": v["version"], "status": "flat"}
             if pos.get("legs"):
-                sid = f"rsi5232|{(v['tag'] + ':') if v['tag'] else ''}{pos['key']}"
+                sid = f"rsi5232|{pos['key']}"  # the record's key carries its version ("v0.2:PE|ms") already
                 st, err, _ = self._story_data(sid)
                 now = ((st or {}).get("position") or {}).get("now") or {}
                 legs = []  # the story's own position_now (one owner of the numbers): the card, the story and the chart agree

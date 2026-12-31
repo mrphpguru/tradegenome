@@ -46,6 +46,21 @@
   #legs .lgbar .pick.more { flex: none; min-width: 44px; min-height: 44px; text-align: center; } #legs .lgopen ~ .hide { min-height: 44px; min-width: 44px; }
   #legs .lgspan { order: 5; flex: 1 0 100%; } #legs .lgbar .lgspan button { flex: 1; min-height: 36px; }
 }
+/* a phone: one line for the trades, one for the legs, one for the picture. The rest is the candles' */
+#legs.ph .lgbar { flex-wrap: nowrap; padding: 5px 6px; gap: 6px; } #legs.ph .lgbar .lgopen button { min-height: 44px; padding: 0 9px; }
+#legs.ph .lgopen b.na { font: 400 12px inherit; font-family: inherit; color: var(--ink-3); }
+#legs.ph .lgtabs { padding: 0 6px 4px; } #legs.ph .lgtabs button { min-height: 32px; padding: 0 10px; font-size: 12.5px; }
+#legs.ph.one .lgrow .h { flex-wrap: nowrap; padding: 2px 8px 0; } #legs.ph.one .lgrow .h b { display: none; }
+#legs.ph.one .lgrow .h span { flex: 1 1 auto; white-space: nowrap; font-size: 11.5px; } #legs.ph.one .lgrow canvas { height: 54px; }
+#lgpop .lgspan { display: flex; gap: 4px; border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 6px; }
+#lgpop .lgspan button { display: block; flex: 1; width: auto; text-align: center; background: var(--s2); } #lgpop .lgspan button.on { background: var(--accent-bg); color: var(--ink); font-weight: 600; }
+#lgpop .lghide { color: var(--ink-2); align-items: center; }
+body.haslegs #navlatest { left: calc(50% + 54px); right: auto; }
+body.haslegs.has-sheet.live #sheet .sptext { white-space: normal; line-height: 1.35; max-height: 2.7em; }
+@media (max-width: 760px) {  /* pinch zooms there: − and + leave the candles, ⟳ and ≫ stand together at the left */
+  body.haslegs #navout, body.haslegs #navin { display: none; }
+  body.haslegs #chartnav { left: 8px; bottom: 74px; transform: none; } body.haslegs #navlatest { left: 42px; right: auto; bottom: 74px; }
+}
 /* the Story's POSITION box for such a trade */
 .storypanel .stposr .stv { float: right; font: 600 14px "Geist Mono", ui-monospace, monospace; } .storypanel .stposr .stv.up { color: var(--go); } .storypanel .stposr .stv.dn { color: var(--stop); }
 .storypanel .stposr small { font-weight: 400; color: var(--ink-2); }
