@@ -187,7 +187,7 @@ def test_the_trader_picks_which_open_trade_the_trading_view_shows():
       const row = (id, state, legs = 2, market = "nifty") => ({ id, state, market, url: `/?story=${encodeURIComponent(id)}`, legs: Array(legs).fill({}) });
       globalThis.S = { mode: "live", view: "trading", trades: [row("a", "open"), row("b", "open", 1), row("c", "over"), row("d", "waiting"), row("e", "open", 0), row("f", "open", 2, "gold")] };
       globalThis.CMD = { key: "nifty" }; globalThis.innerWidth = 1366; globalThis.scheduleSessions = () => {}; globalThis.keepSet = () => {}; globalThis.document = { hidden: true };
-      const src = require("fs").readFileSync(process.argv[1], "utf8").replace("return { shown, chosen,", "return { u, choose, opens, shown, chosen,");
+      const src = require("fs").readFileSync(process.argv[1], "utf8").replace("return { idle, shown, chosen,", "return { u, choose, opens, idle, shown, chosen,");
       const L = new Function(src + "; return Legs;")(), out = [];
       out.push(L.opens().map((t) => t.id), L.shown(), L.chosen());
       globalThis.innerWidth = 360; L.u.P = {}; out.push(L.chosen()); globalThis.innerWidth = 1366; L.u.P = null;
@@ -203,6 +203,28 @@ def test_the_trader_picks_which_open_trade_the_trading_view_shows():
     assert got[3:5] == ["b", "b"]
     assert got[5:7] == [None, "b"]  # the pick stays when he comes back to Trading
     assert got[7:] == ["a", None]  # his trade closed: the next open one; Replay has no open trade
+
+
+@need_node
+def test_a_phones_trading_view_holds_the_running_trades_and_todays_finished_ones():
+    script = """
+      const row = (id, state) => ({ id: "v1|nifty|" + id, state, market: "nifty", url: `/?story=${id}`, legs: state === "waiting" ? [] : [{}, {}] });
+      globalThis.S = { mode: "live", view: "trading", trades: [row("done", "over"), row("run", "open")] };
+      globalThis.CMD = { key: "nifty" }; globalThis.innerWidth = 360; globalThis.innerHeight = 700; globalThis.document = { hidden: true };
+      const src = require("fs").readFileSync(process.argv[1], "utf8").replace("return { idle,", "return { u, idle,");
+      const L = new Function(src + "; return Legs;")(), out = [];
+      L.u.want = "done"; out.push(L.shown());
+      L.u.chose = true; out.push(L.shown());
+      S.trades.pop(); L.u.chose = false; out.push(L.shown());
+      globalThis.innerWidth = 1366; out.push(L.shown()); globalThis.innerWidth = 360;
+      S.trades = [row("w", "waiting")]; out.push(L.idle());
+      S.coach = { cards: [{}] }; out.push(L.idle()); S.coach = null;
+      S.trades = [{ ...row("w", "waiting"), id: "ema5|nifty" }]; out.push(L.idle());
+      process.stdout.write(JSON.stringify(out));"""
+    got = json.loads(subprocess.run(["node", "-e", script, str(STATIC / "legs.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert got[:3] == ["run", "done", "done"]  # a running trade first; today's finished one when he picks it, or when nothing runs
+    assert got[3] is None  # a laptop's Trading keeps to the running trades
+    assert got[4:] == [True, False, False]  # nothing today: what the strategies wait for, unless the coach has a setup of its own
 
 
 def test_a_version_0_2_paper_trade_has_one_id_everywhere():

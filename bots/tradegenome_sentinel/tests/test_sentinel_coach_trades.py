@@ -90,6 +90,15 @@ def test_rsi_5232_says_what_ends_it_and_when_it_is_checked_next():
     assert down["state"] == "open" and down["inr"] is None and "can't be read right now" in down["say"]
 
 
+def test_rsi_5232_keeps_todays_finished_trade_until_the_day_ends():
+    legs = [{"role": "sold", "typ": "PE", "strike": 25000, "open_px": 322.65, "close_px": 300.0, "close_ms": ist(14, 15)}, {"role": "hedge", "typ": "PE", "strike": 24500, "open_px": 48.95, "close_px": 40.0, "close_ms": ist(14, 15)}]
+    st = {"rsi5232": {"pos": None, "trades": [{"key": "PE|5", "until_ms": ist(14, 15), "since_ms": ist(10, 16), "net_pts": 12.0, "legs": legs}]}}
+    t = ct.rsi5232(None, st, 25341.6, ist(14, 50))[0]
+    assert (t["state"], t["inr"], [lg["open"] for lg in t["legs"]]) == ("over", 780.0, [False, False]) and t["url"].endswith("story=rsi5232|PE|5")
+    assert t["say"] == "Every leg closed at 2:15 PM. Waits for the next RSI signal."
+    assert ct.rsi5232(None, st, 25341.6, ist(9, 20, 29))[0]["state"] == "waiting"  # the next day it stands in Story only
+
+
 def test_today_speaks_about_every_open_trade_and_lists_them_under_their_market():
     live = [{**LIVE[0], "label": "GOLD"}, {**LIVE[1], "key": "nifty", "label": "NIFTY"}]
     answers = {"xau": {"day": DAY_OK, "self": SELF_OK, "cards": [card("ema5", "open")]}, "nifty": {"day": DAY_OK, "self": SELF_OK, "cards": []}}

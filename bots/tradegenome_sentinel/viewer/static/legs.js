@@ -151,7 +151,11 @@ const Legs = (() => {
   const now = () => (S.mode === "live" ? Date.now() : Math.min(S.asOf * 1000, Date.now())), sec = () => (TFS.find(([n]) => n === S.tf) || [])[1] || 60;
   const idOf = (t) => { const m = t && t.url && /[?&]story=([^&]+)/.exec(t.url); return m ? decodeURIComponent(m[1]) : t && /^v\d+\|[^|]+\|\d+$/.test(t.id) ? `irpaper|${t.id.split("|")[0]}|${t.id.split("|")[2]}` : null; };
   const list = () => (S.trades || []).filter((t) => t.market === CMD.key && (t.legs || []).length && t.state !== "waiting" && idOf(t));
-  const mineOf = (id) => (S.trades || []).find((t) => idOf(t) === id) || null, opens = () => list().filter((t) => t.state === "open"), open_ = () => { const o = opens(); return o.find((t) => idOf(t) === u.want) || o[0] || null; };
+  const mineOf = (id) => (S.trades || []).find((t) => idOf(t) === id) || null, opens = () => list().filter((t) => t.state === "open"), // a phone's Trading view: the running trades, then today's finished ones (owner 31 Dec 2026: "today and running trade"); older ones stand in Story
+    open_ = () => { const o = phone() ? [...opens(), ...list().filter((t) => t.state === "over")] : opens(); return o.find((t) => idOf(t) === u.want && (t.state === "open" || u.chose)) || o[0] || null; };
+  // no trade today: what this market's several-leg strategies wait for. A market with a coach setup or a one-leg trade keeps its own view
+  const waiting = () => (S.trades || []).filter((t) => t.market === CMD.key && t.state === "waiting" && /^(v\d+|rsi5232)\|/.test(t.id));
+  const idle = () => phone() && !u.off && S.view === "trading" && S.mode === "live" && !telling() && !u.cur && !S.posNow && waiting().length > 0 && !(S.trades || []).some((t) => t.market === CMD.key && t.state !== "waiting") && !((S.coach || {}).cards || []).length;
   // several open trades of this market in Live: one tap each, in Trading and in Story (doc 116-3)
   const many = () => { const o = S.mode === "live" ? opens() : []; return o.length > 1 && u.cur && o.some((t) => idOf(t) === u.cur.id) ? o : []; };
   function choose(id) {  // Trading: the rows, strikes and header line of that trade; Story: its story
@@ -272,8 +276,8 @@ const Legs = (() => {
       const q = c.strike != null && seen.length && !sh ? under(P, T) : null, stop = seen.length && !sh ? last(c.stop, T) : null;
       const lost = seen.length > 1 ? seen.slice(0, -1).reduce((a, l) => a + pl(l, T), 0) : 0;  // the row's money holds the earlier tries too: said, or the prices do not add up
       put(r.querySelector(".n"), `${verb(c)} ${short(c)}`);
-      put(r.querySelector("small"), c.role === "hedge" ? "your insurance" : stop ? `${seen.length > 1 ? `in again after ${inr(lost)}, ` : ""}stop at ${num2(stop[1])}` : q == null ? "" : `${P.und} is ${Math.round(Math.abs(q - c.strike)).toLocaleString("en-IN")} ${q < c.strike ? "below" : "above"}`);
-      put(r.querySelector("span"), !seen.length ? "not open yet" : sh ? waits(ls, T) ? "closed, waits to enter again" : "closed" : blind(c, T) ? `in at ${num2(c.open_px)}` : `${num2(c.open_px)} → ${num2(px(c, T))}`);
+      put(r.querySelector("small"), sh ? `${seen.length > 1 ? `${seen.length} tries, ` : ""}closed at ${clock(c.close_ms)}` : c.role === "hedge" ? "your insurance" : stop ? `${seen.length > 1 ? `in again after ${inr(lost)}, ` : ""}stop at ${num2(stop[1])}` : q == null ? "" : `${P.und} is ${Math.round(Math.abs(q - c.strike)).toLocaleString("en-IN")} ${q < c.strike ? "below" : "above"}`);
+      put(r.querySelector("span"), !seen.length ? "not open yet" : sh && waits(ls, T) ? "waits to enter again" : blind(c, T) ? `in at ${num2(c.open_px)}` : `${num2(c.open_px)} → ${num2(px(c, T))}`);
       put(r.querySelector(".v"), !seen.length ? "" : blind(c, T) ? "–" : inr(v), "v " + cls(v));
     });
   }
@@ -294,13 +298,14 @@ const Legs = (() => {
         closeList(); u.sp = null;
         const t = mineOf(x.dataset.id);
         if (x.dataset.id === (u.cur && u.cur.id) && Story.on()) return;
-        if (t && t.state === "open" && S.mode === "live") choose(x.dataset.id); else Story.openReplay(x.dataset.id);
+        if (t && (t.state === "open" || (phone() && t.state === "over" && !telling())) && S.mode === "live") choose(x.dataset.id); else Story.openReplay(x.dataset.id);
       };
     }
     const draw = () => {
-      const rows = list().map((t) => ({ id: idOf(t), name: t.name, v: t.inr, what: `${t.state === "over" ? "Trade over" : `${t.legs.filter((l) => l.open).length} legs open`} · ${t.tag}` }));
+      const rows = list().map((t) => ({ id: idOf(t), name: t.name, v: t.inr, what: `${t.state === "over" ? (phone() ? "Finished today" : "Trade over") : `${t.legs.filter((l) => l.open).length} legs open`} · ${t.tag}` }));
       if (u.cur && !rows.some((r) => r.id === u.cur.id)) rows.unshift({ id: u.cur.id, name: title(), v: u.P && u.P.end_ms != null && now() >= u.P.end_ms ? u.P.net_inr : null, what: u.cur.s.head || "" });
       u.pop.innerHTML = rows.map((r) => `<button type="button" data-id="${COACH.esc(r.id)}" aria-current="${!!u.cur && r.id === u.cur.id}"><b>${COACH.esc(r.name)}</b>${r.v == null ? "" : `<b class="v ${cls(r.v)}">${inr(r.v)}</b>`}<small>${COACH.esc(r.what)}</small></button>`).join("");
+      if (phone()) u.pop.innerHTML += waiting().map((t) => `<div class="lgwait"><b>${COACH.esc(t.name)}</b><small>${COACH.esc(t.say)}</small></div>`).join("");
       if (phone() && u.P) {
         const sp = spans(u.P);
         u.pop.innerHTML += (sp.length && !u.off ? `<div class="lgspan" role="group" aria-label="How much of the trade to show">${sp.map(([w], i) => `<button type="button" data-i="${i}" class="${i === u.sp ? "on" : ""}">${w}</button>`).join("")}</div>` : "") + `<button type="button" class="lghide" data-hide="1">${u.off ? "Show" : "Hide"} the legs under the chart</button>`;
@@ -320,6 +325,15 @@ const Legs = (() => {
     if (day_ && !u.back && sec() > 300) { u.back = [S.tf, "5M"]; selectTfFromPanel("5M"); requestAnimationFrame(recentView); }  // full-size candles, not the time span of the size before
   }
 
+  function drawIdle() {  // one line for each strategy that waits: its name and its next start
+    const el = u.el, ws = waiting(), k = ws.map((t) => `${t.id}${t.say}`).join();
+    if (el.hidden || el.k !== k) {
+      el.hidden = false; el.k = k; el.className = "ph act idle";
+      el.innerHTML = `<div class="lgbar"><b>No trade today</b></div>` + ws.map((t) => `<div class="lgleg"><div><b class="n">${COACH.esc(brief(t.name))}</b><small>${COACH.esc(t.say)}</small></div></div>`).join("");
+      fit();
+    }
+  }
+
   function draw() {
     if (!u.el || !S.day) return;
     const c = pick(), P = c && c.s ? norm(c.s.position) : null, sig = c ? `${c.id}|${P ? P.legs.length + "|" + (P.end_ms || 0) : c.why || "wait"}|${P ? `${slim(P)}|${u.off}|${phone()}|${telling()}` : ""}|${many().map((t) => idOf(t)).join()}` : "";
@@ -329,7 +343,15 @@ const Legs = (() => {
     if (rowsOn !== document.body.classList.contains("haslegs")) { document.body.classList.toggle("haslegs", rowsOn); renderCoach(); }  // the paper card moves to the side panel, back when the rows go
     const act = `${now_()}|${c && c.id}`; if (act !== u.act) { u.act = act; document.body.classList.toggle("acting", now_()); layoutVolume(); render(); size_(c, P); if (now_()) setTimeout(() => { if (now_()) $("navlatest").click(); }, 120); }
     if (now_() && S.drawn) { const r = chart.timeScale().getVisibleLogicalRange(); document.body.classList.toggle("behind", !!r && r.to < S.drawn.length - 1); }  // ≫ shows only when the newest candle is out of view
-    if (sig !== u.sig) { if (fresh) u.sp = null; u.sig = sig; build(); }
+    if (idle()) {
+      u.sig = "idle"; drawIdle(); over(null);
+      if (S.paper && S.rsiOn) {  // the two levels the next RSI signal needs, named
+        const w = document.getElementById("chartwrap"), g = sizeCanvas(u.cv, w.clientWidth, w.clientHeight), x = chart.timeScale().width(); g.font = "600 11.5px Geist, system-ui, sans-serif"; g.fillStyle = PAL.k("ink-2");
+        for (const [v, dy] of [[S.paper.upper, -4], [S.paper.lower, 12]]) { const y = rsiSeries.priceToCoordinate(v), t = `RSI ${v}`; if (y != null) g.fillText(t, x - g.measureText(t).width - 6, y + dy); }
+      }
+      return;
+    }
+    if (sig !== u.sig) { if (fresh) u.sp = null; u.sig = sig; u.el.k = null; build(); }
     if (!P || !S.drawn || !S.drawn.length) return over(null);
     quote(P, c.id);
     // a long trade that is read back or runs now opens as a whole, once; at a Replay's first step the story's own start stays
@@ -477,8 +499,8 @@ const Legs = (() => {
   // the trade Trading shows now; chosen(): only when the trader picked it there, so the Story button opens that one
   const shown = () => (S.mode !== "live" ? null : typeof Story !== "undefined" && Story.on() ? (opens().some((t) => idOf(t) === Story.id) ? Story.id : null) : S.view === "trading" ? idOf(open_()) : null);
   // a phone's Trading view with a trade: only what matters to that trade now, so the day's levels stay in Analysis
-  const now_ = () => phone() && !!u.P && !u.off && S.view === "trading" && S.mode === "live";
+  const now_ = () => (phone() && !!u.P && !u.off && S.view === "trading" && S.mode === "live") || idle();
   const chosen = () => ((u.chose || now_()) && S.view === "trading" ? shown() : null);
-  return { shown, chosen, busy, acting: now_, phone, norm, px, pl, sum, series, lanes, say, box, idOf, liveNet, mineOf, quote, now, draw, init, on: () => !!u.P, long: () => !!u.P && sec() >= 14400, inr, cls };
+  return { idle, shown, chosen, busy, acting: now_, phone, norm, px, pl, sum, series, lanes, say, box, idOf, liveNet, mineOf, quote, now, draw, init, on: () => !!u.P, long: () => !!u.P && sec() >= 14400, inr, cls };
 })();
 if (typeof module !== "undefined") module.exports = Legs;

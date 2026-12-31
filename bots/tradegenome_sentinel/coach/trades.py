@@ -304,7 +304,13 @@ def rsi5232(answer: dict | None, state: dict | None, price: float | None, now_ms
                 "url": None, "since_ms": v.get("since_ms"),
                 "record": record_line(money, now_ms), "score": _score([x for _, x in money]), "today": _today(money, now_ms), "nums": numbers([x for _, x in sorted(money)], None, None)}
         if v["status"] != "open":
-            if ver in got or state is not None:
+            done = next((t for t in reversed(((state or {}).get(V["state"]) or {}).get("trades") or []) if t.get("until_ms") and t.get("key") and _at(t["until_ms"]).date() == _at(now_ms).date()), None)
+            if done:  # today's finished trade, as a builder rule shows its own
+                legs = [{"side": "sell" if lg["role"] == "sold" else "buy", "kind": lg["typ"], "strike": lg["strike"], "entry": lg.get("open_px"), "exit": lg.get("close_px"), "qty": R.LOT, "exit_ms": lg.get("close_ms")} for lg in done["legs"]]
+                out.append({**base, "state": "over", "inr": base["today"]["inr"], "legs": [{**x, "open": False} for x in leg_rows(legs)], "since_ms": done.get("since_ms"),
+                            "say": f"Every leg closed at {clock(done['until_ms'])}. Waits for the next RSI signal.",
+                            "url": appmap.local_url(appmap.port_of("nifty"), f"/?mode=live&story=rsi5232|{done['key']}")})
+            elif ver in got or state is not None:
                 out.append({**base, "state": "waiting", "say": "Waits for the next RSI signal."})
             continue
         legs = [{"side": "sell" if lg["role"] == "sold" else "buy", "kind": lg["typ"], "strike": lg["strike"], "entry": lg.get("open_px"), "exit": lg.get("price"), "qty": R.LOT, "exit_ms": None} for lg in v["legs"]]
