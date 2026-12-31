@@ -49,3 +49,8 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
   out who moved it before doing anything. **Right after any deploy, in the same turn:** the TODO line AND the
   `RECENT_WORK.md` §1 "is at `<commit>`" line, pushed ([[feedback-git-updated-every-deploy]]). On 28 Dec 21:15 one agent
   deployed 64b18472 with a TODO line but left RECENT_WORK saying b442a114, and the T40 thread was still preparing the same deploy.
+- 31 Dec 2026: the nightly backup (`ops/linux/db_backup.sh`, 03:30 IST) also writes `~/backups/files-YYYY-MM-DD.tgz` (mode 600, newest 3):
+  `.env`, `sidecar*/.env`, `bots/tradegenome_sentinel/.env`, `storage/app/private` (broker logins) and `storage/bot-sentinel`
+  (owner 29 Dec 08:50 IST yes, 31 Dec 07:56 IST "Yah do all"). Tested 29 Dec: 617 MB, 2 min. `storage/bot-sentinel` holds HARD
+  LINKS, so restore the whole archive (`tar -xzf files-….tgz -C <dir>`), not single files. Nothing leaves the T40 yet (OptiPlex
+  closed); the external HDD copy comes when the owner has the disk.

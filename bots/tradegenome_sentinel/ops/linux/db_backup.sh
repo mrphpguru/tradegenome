@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Nightly MySQL backup of the whole tradegenome database on the live machine (doc 71). Writes
-# ~/backups/tradegenome-YYYY-MM-DD.sql.gz (consistent snapshot, --single-transaction) and keeps the newest 3; the OptiPlex
-# copies the newest one each morning (Windows task "TradeGenome DB backup pull"). Log: storage/bot-sentinel/logs/db_backup.log
+# Nightly backup on the live machine (doc 71). Writes, in ~/backups (the HDD; MySQL itself is on the SSD), newest 3 of each:
+#   tradegenome-YYYY-MM-DD.sql.gz  the whole tradegenome database (consistent snapshot, --single-transaction)
+#   files-YYYY-MM-DD.tgz           .env files, broker logins (storage/app/private) and storage/bot-sentinel, mode 600
+#                                  (owner 29 Dec 2026: "that must save along with database in another disk")
+# Nothing leaves the T40 yet: the OptiPlex is closed; an external HDD copy comes later. Log: storage/bot-sentinel/logs/db_backup.log
 set -o pipefail
 cd "$(dirname "$0")/../../../.." || exit 1
 DIR="$HOME/backups"; mkdir -p "$DIR"
@@ -14,5 +16,16 @@ if sudo -n mysqldump --single-transaction --quick --routines --triggers --set-gt
 else
   rm -f "$OUT.part"; echo "$(date -u '+%F %TZ') FAILED" >> "$LOG"
   bots/.venv/bin/python -I -c "import sys, runpy; sys.path.insert(0, sys.argv[1]); sys.argv=['alerts', 'notify', 'system', 'TradeGenome - backup', 'Nightly database backup FAILED on the T40 (storage/bot-sentinel/logs/db_backup.log)']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" "$(pwd)" >/dev/null 2>&1
+  exit 1
+fi
+FILES="$DIR/files-$(date +%F).tgz"
+if ( umask 077; tar -czf "$FILES.part" --ignore-failed-read .env sidecar/.env sidecar-fyers/.env bots/tradegenome_sentinel/.env \
+       storage/app/private storage/bot-sentinel 2>/dev/null; [ $? -le 1 ] ) && tar -tzf "$FILES.part" .env >/dev/null 2>&1; then
+  mv "$FILES.part" "$FILES"; ln -sfn "$FILES" "$DIR/latest-files.tgz"
+  echo "$(date -u '+%F %TZ') ok files $(du -h "$FILES" | cut -f1) $FILES" >> "$LOG"
+  ls -1t "$DIR"/files-*.tgz | tail -n +4 | xargs -r rm -f
+else
+  rm -f "$FILES.part"; echo "$(date -u '+%F %TZ') FAILED files" >> "$LOG"
+  bots/.venv/bin/python -I -c "import sys, runpy; sys.path.insert(0, sys.argv[1]); sys.argv=['alerts', 'notify', 'system', 'TradeGenome - backup', 'Nightly files backup (.env, logins, Sentinel files) FAILED on the T40 (storage/bot-sentinel/logs/db_backup.log)']; runpy.run_module('bots.tradegenome_sentinel.alerts', run_name='__main__')" "$(pwd)" >/dev/null 2>&1
   exit 1
 fi
