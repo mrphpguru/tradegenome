@@ -313,8 +313,8 @@ const Legs = (() => {
   // a phone in Trading: a trade that began today on small candles opens on 5M, once, so his own later pick stays; leaving it gives his size back
   function size_(c, P) {
     const day_ = now_() && c && c.s && c.s.tf !== "1H" && c.s.tf !== "4H" && c.s.tf !== "1D" && day(P.start_ms) === day(now());
-    if (u.back && !day_) { const [was, set] = u.back; u.back = null; if (S.tf === set) selectTfFromPanel(was); return; }
-    if (day_ && !u.back && sec() > 300) { u.back = [S.tf, "5M"]; selectTfFromPanel("5M"); }
+    if (u.back && !day_) { const [was, set] = u.back; u.back = null; if (S.tf === set) { selectTfFromPanel(was); requestAnimationFrame(recentView); } return; }
+    if (day_ && !u.back && sec() > 300) { u.back = [S.tf, "5M"]; selectTfFromPanel("5M"); requestAnimationFrame(recentView); }  // full-size candles, not the time span of the size before
   }
 
   function draw() {
