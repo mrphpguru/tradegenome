@@ -181,6 +181,28 @@ def test_a_long_trade_is_told_by_month_and_week_and_nothing_after_the_clock():
     assert whole.count("<details") == whole.count("</details>")
 
 
+@need_node
+def test_the_trader_picks_which_open_trade_the_trading_view_shows():
+    script = """
+      const row = (id, state, legs = 2, market = "nifty") => ({ id, state, market, url: `/?story=${encodeURIComponent(id)}`, legs: Array(legs).fill({}) });
+      globalThis.S = { mode: "live", view: "trading", trades: [row("a", "open"), row("b", "open", 1), row("c", "over"), row("d", "waiting"), row("e", "open", 0), row("f", "open", 2, "gold")] };
+      globalThis.CMD = { key: "nifty" }; globalThis.scheduleSessions = () => {}; globalThis.keepSet = () => {}; globalThis.document = { hidden: true };
+      const src = require("fs").readFileSync(process.argv[1], "utf8").replace("return { shown, chosen,", "return { u, choose, opens, shown, chosen,");
+      const L = new Function(src + "; return Legs;")(), out = [];
+      out.push(L.opens().map((t) => t.id), L.shown(), L.chosen());
+      L.u.off = true; try { L.choose("b"); } catch { /* no page to draw on */ }
+      out.push(L.shown(), L.chosen());
+      S.view = "analysis"; out.push(L.shown()); S.view = "trading"; out.push(L.shown());
+      S.trades[1].state = "over"; out.push(L.shown());
+      S.mode = "replay"; out.push(L.shown());
+      process.stdout.write(JSON.stringify(out));"""
+    got = json.loads(subprocess.run(["node", "-e", script, str(STATIC / "legs.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert got[:3] == [["a", "b"], "a", None]  # one leg is enough; closed, waiting, leg-less and other markets' trades are not in the switch
+    assert got[3:5] == ["b", "b"]
+    assert got[5:7] == [None, "b"]  # the pick stays when he comes back to Trading
+    assert got[7:] == ["a", None]  # his trade closed: the next open one; Replay has no open trade
+
+
 def test_the_page_and_the_server_carry_it():
     page = (STATIC / "index.html").read_text(encoding="utf-8")
     assert page.index("legs.js") < page.index('"story.js"') < page.index('"app.js"') and 'href="legs.css"' in page

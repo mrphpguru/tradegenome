@@ -145,11 +145,20 @@ const Legs = (() => {
   }
 
   // ---- the rows on the chart page
-  const u = { cur: null, tab: 0, off: false, hover: null, sp: null, moved: false, mine: null, busy: 0, el: null, cv: null, sig: "", hot: null };
+  const u = { cur: null, tab: 0, off: false, hover: null, sp: null, moved: false, mine: null, mem: new Map(), want: null, chose: false, busy: 0, el: null, cv: null, sig: "", hot: null };
   const now = () => (S.mode === "live" ? Date.now() : Math.min(S.asOf * 1000, Date.now())), sec = () => (TFS.find(([n]) => n === S.tf) || [])[1] || 60;
   const idOf = (t) => { const m = t && t.url && /[?&]story=([^&]+)/.exec(t.url); return m ? decodeURIComponent(m[1]) : t && /^v\d+\|[^|]+\|\d+$/.test(t.id) ? `irpaper|${t.id.split("|")[0]}|${t.id.split("|")[2]}` : null; };
-  const list = () => (S.trades || []).filter((t) => t.market === CMD.key && (t.legs || []).length > 1 && t.state !== "waiting" && idOf(t));
-  const mineOf = (id) => (S.trades || []).find((t) => idOf(t) === id) || null, open_ = () => list().find((t) => t.state === "open") || null;
+  const list = () => (S.trades || []).filter((t) => t.market === CMD.key && (t.legs || []).length && t.state !== "waiting" && idOf(t));
+  const mineOf = (id) => (S.trades || []).find((t) => idOf(t) === id) || null, opens = () => list().filter((t) => t.state === "open"), open_ = () => { const o = opens(); return o.find((t) => idOf(t) === u.want) || o[0] || null; };
+  // several open trades of this market in Live: one tap each, in Trading and in Story (doc 116-3)
+  const many = () => { const o = S.mode === "live" ? opens() : []; return o.length > 1 && u.cur && o.some((t) => idOf(t) === u.cur.id) ? o : []; };
+  function choose(id) {  // Trading: the rows, strikes and header line of that trade; Story: its story
+    if (typeof Story !== "undefined" && Story.on()) { if (Story.id !== id) Story.open(id); return; }
+    if (u.cur && u.cur.id === id) return;
+    u.want = id; u.chose = true; u.tab = 0; u.hover = null;
+    try { keepSet("tg.trade", id); } catch { /* this visit only */ }
+    scheduleSessions(); render();
+  }
   const paperOf = (id) => (S.paper ? S.paper.versions.find((v) => v.story === id && v.status === "open") : null) || null;
   // the live total after charges: the paper card's own (RSI 52/32), else the coach's, so one trade shows one number
   function liveNet(id) { if (S.mode !== "live") return null; const v = paperOf(id), t = mineOf(id); return v ? v.net_inr : t && t.state === "open" ? t.inr : null; }
@@ -165,10 +174,11 @@ const Legs = (() => {
   }
   // what to show: the open Story's trade; in Live's Trading view this market's open trade; Analysis is the market only
   function pick() {
-    if (typeof Story !== "undefined" && Story.on()) { const s = Story.story; return s.position && s.position.legs ? { id: Story.id, s } : null; }
+    if (typeof Story !== "undefined" && Story.on()) { const s = Story.story; if (mineOf(Story.id)) { u.want = Story.id; u.chose = false; } return s.position && s.position.legs ? { id: Story.id, s } : null; }
     if (S.view !== "trading" || S.mode !== "live") return null;
     const t = open_(); if (!t) return null;
-    const id = idOf(t); if (!u.mine || u.mine.id !== id) { u.mine = { id, s: null, at: 0 }; }
+    const id = idOf(t); if (!u.mem.has(id)) u.mem.set(id, { id, s: null, at: 0 });
+    u.mine = u.mem.get(id);  // a trade seen before shows at once, then its newest prices
     if (Date.now() - u.mine.at > (u.mine.s || u.mine.why ? 60000 : 2500) && !document.hidden) load(u.mine);
     return u.mine;
   }
@@ -195,6 +205,9 @@ const Legs = (() => {
     build();
   }
   const slim = (P) => innerWidth <= 760 || innerHeight < 640 || lanes(P).length > 4;  // no room for every row: one row, picked by its tab
+  const chips = (o) => `<span class="lgopen" role="group" aria-label="Open trades">${o.map((t) => `<button type="button" data-id="${COACH.esc(idOf(t))}" class="${idOf(t) === u.cur.id ? "on" : ""}" aria-pressed="${idOf(t) === u.cur.id}" title="${COACH.esc(t.name)}"><span>${COACH.esc(brief(t.name))}</span><b></b></button>`).join("")}</span>`;
+  const brief = (n) => n.replace(/, version (\S+)$/, " v$1").replace(/^NIFTY( 50)? (?=\S+ )/, "");
+  const wire = () => { u.el.querySelectorAll(".lgopen button").forEach((x) => { x.onclick = () => choose(x.dataset.id); }); const on = u.el.querySelector(".lgopen .on"); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 40; };
   const title = () => { const t = mineOf(u.cur.id); return t ? t.name : String((u.cur.s && u.cur.s.name) || "").replace(/ · paper$/, ""); };
   function fit() { const f = () => { const c = $("chart"); chart.applyOptions({ width: c.clientWidth, height: c.clientHeight }); }; f(); requestAnimationFrame(f); }  // a row that wraps must not cover the time axis
 
@@ -202,18 +215,20 @@ const Legs = (() => {
     const el = u.el, P = u.P;
     if (!u.cur) { if (!el.hidden) { el.hidden = true; el.innerHTML = ""; closeList(); fit(); } return; }
     el.hidden = false;
-    if (!P) { el.className = ""; el.innerHTML = `<div class="lgbar"><span class="st">${COACH.esc(u.cur.why || "Loading the legs…")}</span></div>`; return fit(); }
+    const o = many();
+    if (!P) { el.className = ""; el.innerHTML = `<div class="lgbar">${o.length ? chips(o) : ""}<span class="st">${COACH.esc(u.cur.why || "Loading the legs…")}</span></div>`; wire(); return fit(); }
     const one = slim(P), L = lanes(P), sp = spans(P), nm = (ls) => `${verb(ls[0])} ${COACH.esc(ls[0].name)}`;
     if (u.tab > L.length) u.tab = 0;
     el.className = one ? "one" : "";
     const row = (k, n) => `<div class="lgrow${k ? (L[k - 1][0].cp === "future" ? " fut" : "") : " money"}" data-r="${k}"><div class="h"><b class="n">${n}</b><b class="v"></b><span></span></div><canvas></canvas></div>`;
     const href = document.getElementById("multibtn");
-    el.innerHTML = `<div class="lgbar"><button type="button" class="pick" aria-haspopup="true" title="Pick another trade"></button>` +
+    el.innerHTML = `<div class="lgbar">${o.length ? chips(o) : ""}<button type="button" class="pick${o.length ? " more" : ""}" aria-haspopup="true" aria-label="All trades" title="${o.length ? "Every trade, also the closed ones" : "Pick another trade"}"></button>` +
       (sp.length ? `<span class="lgspan" role="group" aria-label="How much of the trade to show">${sp.map(([w], i) => `<button type="button" data-i="${i}" class="${i === u.sp ? "on" : ""}">${w}</button>`).join("")}</span>` : "") +
-      `<span class="st"></span><b class="tot"></b>${href && href.href && innerWidth > 760 ? `<a class="mv" href="${COACH.esc(href.href)}" title="Several charts on one screen">⊞ Multi view</a>` : ""}` +
+      `<span class="st"></span>${o.length ? "" : '<b class="tot"></b>'}${href && href.href && innerWidth > 760 ? `<a class="mv" href="${COACH.esc(href.href)}" title="Several charts on one screen">⊞ Multi view</a>` : ""}` +
       `<button type="button" class="hide" aria-label="${u.off ? "Show" : "Hide"} the legs" title="${u.off ? "Show" : "Hide"} the legs">${u.off ? "▴" : "▾"}</button></div>` +
       (u.off ? "" : one ? `<div class="lgtabs"><button type="button" data-k="0">Your money<b></b></button>${L.map((ls, i) => `<button type="button" data-k="${i + 1}">${COACH.esc(short(ls[0]))}<b></b></button>`).join("")}</div>${row(u.tab, u.tab ? nm(L[u.tab - 1]) : "Your money")}`
         : L.map((ls, i) => row(i + 1, nm(ls))).join("") + row(0, "Your money"));
+    wire();
     el.querySelectorAll(".lgspan button").forEach((x) => { x.onclick = () => span(+x.dataset.i); });
     el.querySelectorAll(".lgtabs button").forEach((x) => { x.classList.toggle("on", +x.dataset.k === u.tab); x.onclick = () => { u.tab = +x.dataset.k; build(); }; });
     el.querySelector(".hide").onclick = () => { u.off = !u.off; try { keepSet("tg.legs", u.off ? "off" : "on"); } catch { /* this visit only */ } build(); };
@@ -233,7 +248,7 @@ const Legs = (() => {
         closeList(); u.sp = null;
         const t = mineOf(x.dataset.id);
         if (x.dataset.id === (u.cur && u.cur.id) && Story.on()) return;
-        if (t && t.state === "open" && S.mode === "live") Story.open(x.dataset.id); else Story.openReplay(x.dataset.id);
+        if (t && t.state === "open" && S.mode === "live") choose(x.dataset.id); else Story.openReplay(x.dataset.id);
       };
     }
     const draw = () => {
@@ -250,7 +265,7 @@ const Legs = (() => {
 
   function draw() {
     if (!u.el || !S.day) return;
-    const c = pick(), P = c && c.s ? norm(c.s.position) : null, sig = c ? `${c.id}|${P ? P.legs.length + "|" + (P.end_ms || 0) : c.why || "wait"}|${P ? `${slim(P)}|${u.off}` : ""}` : "";
+    const c = pick(), P = c && c.s ? norm(c.s.position) : null, sig = c ? `${c.id}|${P ? P.legs.length + "|" + (P.end_ms || 0) : c.why || "wait"}|${P ? `${slim(P)}|${u.off}` : ""}|${many().map((t) => idOf(t)).join()}` : "";
     const fresh = c && (!u.cur || u.cur.id !== c.id || !u.P);
     u.cur = c; u.P = P;
     const rowsOn = !!P && !u.off;
@@ -264,7 +279,9 @@ const Legs = (() => {
     const before = T < P.start_ms, done = P.end_ms != null && T >= P.end_ms, m = sum(P, T), net = u.hover == null ? liveNet(c.id) : null, tot = done && P.net_inr != null ? P.net_inr : net != null && !done ? net : m.t;
     const n = P.legs.filter((l) => l.open_ms <= T && !shut(l, T)).length, L = lanes(P), val = (ls) => ls.reduce((a, l) => a + pl(l, T), 0), el = u.el, put = (q, x, k) => { if (q && q.textContent !== x) q.textContent = x; if (q && k != null) q.className = k; };
     const after = done || net != null;
-    put(el.querySelector(".pick"), `${title()} ▾`);
+    const o = many();
+    put(el.querySelector(".pick"), o.length ? "All ▾" : `${title()} ▾`);
+    for (const t of o) { const q = [...el.querySelectorAll(".lgopen button")].find((x) => x.dataset.id === idOf(t)), v = idOf(t) === c.id && u.hover == null ? tot : liveNet(idOf(t)); if (q) put(q.querySelector("b"), v == null ? "" : inr(v), cls(v || 0)); }
     put(el.querySelector(".st"), `${before ? "Not open yet" : done ? "Trade over, after charges" : `${n} leg${n === 1 ? "" : "s"} open, ${after ? "after" : "before"} charges`}${u.hover != null ? ` · at ${dn(day(T))}, ${clock(T)}` : ""}`);
     put(el.querySelector(".tot"), before ? "" : inr(tot), "tot " + cls(tot));
     el.querySelectorAll(".lgtabs button").forEach((x) => { const v = +x.dataset.k ? val(L[+x.dataset.k - 1]) : tot; put(x.querySelector("b"), before ? "" : inr(v), cls(v)); });
@@ -360,7 +377,7 @@ const Legs = (() => {
     const wrap = document.getElementById("chartwrap");
     u.el = document.createElement("div"); u.el.id = "legs"; u.el.hidden = true; wrap.after(u.el);
     u.cv = document.createElement("canvas"); u.cv.id = "legfg"; wrap.append(u.cv);
-    try { u.off = keepGet("tg.legs") === "off"; } catch { /* shown */ }
+    try { u.off = keepGet("tg.legs") === "off"; u.want = keepGet("tg.trade"); } catch { /* shown */ }
     chart.subscribeCrosshairMove((p) => {
       if (!u.P) return;
       const d = p && p.point && p.logical != null ? S.drawn[Math.round(p.logical)] : null, h = d ? (d.t + sec()) * 1000 - 1 : null;  // the bar's own time: the event's is the chart's shifted one
@@ -370,6 +387,9 @@ const Legs = (() => {
     addEventListener("resize", () => scheduleSessions());
     setInterval(() => { if (!document.hidden && S.mode === "live" && (u.cur || (S.view === "trading" && open_()))) scheduleSessions(); }, 5000);
   }
-  return { norm, px, pl, sum, series, lanes, say, box, idOf, liveNet, mineOf, quote, now, draw, init, on: () => !!u.P, long: () => !!u.P && sec() >= 14400, inr, cls };
+  // the trade Trading shows now; chosen(): only when the trader picked it there, so the Story button opens that one
+  const shown = () => (S.mode !== "live" ? null : typeof Story !== "undefined" && Story.on() ? (opens().some((t) => idOf(t) === Story.id) ? Story.id : null) : S.view === "trading" ? idOf(open_()) : null);
+  const chosen = () => (u.chose && S.view === "trading" ? shown() : null);
+  return { shown, chosen, norm, px, pl, sum, series, lanes, say, box, idOf, liveNet, mineOf, quote, now, draw, init, on: () => !!u.P, long: () => !!u.P && sec() >= 14400, inr, cls };
 })();
 if (typeof module !== "undefined") module.exports = Legs;
