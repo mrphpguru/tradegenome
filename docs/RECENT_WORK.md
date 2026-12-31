@@ -5,7 +5,7 @@ understand what we did in few days". It summarises; the detail is in the dated l
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
-- **On main, not live (31 Dec 14:54 IST):** the phone clean-up of the leg rows (static files: `git pull`) and the v0.2 story id in `viewer/server.py` (his NIFTY chart restart).
+- **31 Dec 14:56 IST: live at `22a1bd18`**: leg rows on a phone give the candles their room, names off the candles, RSI 52/32 v0.2's story key fixed (owner 15:00 IST "Yes do it" in the builder thread; static files + one line in `viewer/server.py`, ff-merge, no build or restart). At 360×700: NIFTY Trading view candles 340 px, leg rows 164 px (class `one ph`), no page error; gold unchanged (504 px, no rows). **v0.2's money needs the owner's NIFTY chart restart** (the server.py line); NIFTY viewer before: RSS 867 MB, swap 291 MB, up 24 h.
 - **31 Dec 14:00 IST: live at `91df4481`**: 116-3, a button per open trade under the candles of the NIFTY chart (owner 13:44 IST "Complete part 3"; `viewer/static` only, ff-merge, no restart). Checked: `/legs.js` has `lgopen`; NIFTY Trading view shows 2 buttons (RSI 52/32 v0.1 −₹3,891, v0.2) at 1366 and 390 px with no page error; gold has no rows, no error.
 - **31 Dec, checked 12:47 IST: live at `c90f8aef`**: the loader is now "ticks become the logo" (mockup 139), the same whole screen on every tap (page files only, no restarts).
 - **31 Dec, checked 12:08 IST: live at `26185c80`**: the one animated loader on every tap that waits (mockup 138); `npm run build`, `sentinel@home` restarted, no chart restart.
