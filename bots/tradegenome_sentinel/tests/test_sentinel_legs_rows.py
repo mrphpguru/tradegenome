@@ -241,3 +241,18 @@ def test_the_page_and_the_server_carry_it():
     assert '"/legs.js"' in server and '"/legs.css"' in server
     story = (STATIC / "story.js").read_text(encoding="utf-8")
     assert 'typeof Legs !== "undefined"' in story  # the builder's Story page and the public lab have no legs.js
+
+
+@need_node
+def test_a_phones_story_says_each_step_in_short_whole_sentences():
+    leg = {"name": "100 put", "role": "sold", "qty": 10, "open_ms": 60_000, "open_px": 5.0, "prices": [[60_000, 5.0]], "n": 1}
+    pos = {"start_ms": 60_000, "end_ms": 600_000, "net_inr": -40, "lot": 10,
+           "legs": [{**leg, "close_ms": 300_000, "close_px": 8.0, "why": "leg_stop", "again": 0},
+                    {**leg, "open_ms": 420_000, "close_ms": 600_000, "close_px": 4.0, "why": "time", "again": 1}]}
+    steps = [{"ms": 60_000, "step": "You sell the 100 put", "phase": "entered"}, {"ms": 300_000, "step": "The 100 put hits its stop and closes", "phase": "entered"},
+             {"ms": 420_000, "step": "You sell the 100 put again", "phase": "entered"}, {"ms": 600_000, "step": "Closing time, what is open closes", "phase": "ended"},
+             {"ms": 200_000, "step": "Held", "text": "NIFTY opened 36 points lower than the day before and closed up 111 at 25,260: 260 points above our 25,000.", "phase": "entered"}]
+    got = node(f"const s = {json.dumps(steps)}; return s.map((x) => [L.head(P, x), L.tell(P, x)]);", pos)
+    assert got == [["Opened", "Sold the 100 put."], ["Stop hit", "The 100 put hit its stop at 8.0: −₹30."], ["In again", "Sold the 100 put again."],
+                   ["Trade over", "Closing time, what is open closes. Result −₹40 after charges."],
+                   ["Day end", "NIFTY closed up 111 at 25,260: 260 points above our 25,000."]]

@@ -84,9 +84,15 @@ details.cmore > summary::before { content: "▸"; margin-right: 6px; } details.c
 #legs.act .lggraph { max-height: 32dvh; overflow-y: auto; } #legs.act .lgrow .h { padding: 3px 8px 0; font-size: 13px; } #legs.act .lgrow .h span { flex: 1 1 auto; font: inherit; font-size: 12px; } #legs.act .lgrow canvas { height: clamp(52px, 9dvh, 72px); } #legs.act .lgrow.fut canvas { display: none; }
 #legs.idle .lgleg { grid-template-columns: minmax(0, 1fr); cursor: default; } #legs.idle .lgleg small { grid-area: 2 / 1; }
 #lgpop .lgwait { display: grid; padding: 8px 10px; font-size: 13.5px; border-top: 1px solid var(--rule); color: var(--ink-2); } #lgpop .lgwait b { font-weight: 600; }
+#legs.ph .at { margin-left: auto; color: var(--ink-2); font-size: 11.5px; line-height: 1.25; text-align: right; white-space: pre-line; max-width: 58px; } #legs.ph .at:empty { display: none; } #legs.ph .at:not(:empty) + .tot { margin-left: 0; }
+/* Story there: one step at a time, in words, then the same options as they stood at that moment */
+.lgstep { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; padding: 4px 8px 6px; align-items: center; border-top: 1px solid var(--rule); }
+.lgstep button { height: 44px; border: 1px solid var(--rule); border-radius: 8px; background: var(--s2); color: var(--ink); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; } .lgstep button:disabled { opacity: .35; }
+.lgstep b { font-size: 13.5px; } .lgstep small { color: var(--ink-2); font-weight: 400; font-size: 12px; } .lgstep p { margin: 1px 0 0; font-size: 13px; line-height: 1.3; min-height: 3.9em; }  /* always three lines high: the candles never jump from step to step */
+.lgstep b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #legs.tell .lgrow canvas { height: clamp(38px, 6dvh, 60px); }
 /* in a trade on a phone: the chart is candles, the price, the strike if it is near, and the line that ends the trade */
 @media (max-width: 760px) {
-  body.acting #chartnav, body.acting:not(.behind) #navlatest { display: none; } body.acting #navlatest { left: auto; right: 72px; bottom: 104px; }
+  body.acting #chartnav, body.acting:not(.behind) #navlatest { display: none; } body.acting #navlatest { left: auto; right: 84px; bottom: 104px; }
   body.acting.has-sheet { padding-bottom: calc(40px + max(8px, env(safe-area-inset-bottom))) !important; }
   body.acting main { padding-top: 0; } body.acting main > section.panel { border-top: 0; padding-top: 2px; padding-bottom: 0; }
   body.acting #sheet .pcard.paper :is(.pl, .tot > span:first-child) { display: none; }

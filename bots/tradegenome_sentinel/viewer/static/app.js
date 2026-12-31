@@ -108,7 +108,7 @@ S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch {
 // owner 6 Dec 2026 ("vol bar is not proper"): a market that reports no volume (NIFTY is an index: no traded volume) gets
 // no empty strip — the pane hides and the switch says why. Volume comes back by itself where the candles carry it.
 function layoutVolume() {
-  const acting = typeof Legs !== "undefined" && Legs.acting() ? Legs.shown() : null;  // a phone's Trading view: RSI only under the trade it ends
+  const acting = typeof Legs !== "undefined" && Legs.acting() ? Legs.cur || "idle" : null;  // a phone's Trading view: RSI only under the trade it ends
   const rsiOn = !!(S.paper && S.paper.rsi && S.paper.rsi.length && S.rsiOn) && (!acting || acting.startsWith("rsi5232|"));
   const on = S.vol && !S.noVol && !rsiOn && !acting;  // the strip under the candles holds RSI on NIFTY (an index's volume is not traded volume)
   rsiSeries.applyOptions({ visible: rsiOn }); rsiLines.forEach((l) => l.applyOptions({ lineVisible: !acting }));  // in a trade only the line that ends it, named (legs.js)
@@ -309,7 +309,7 @@ function render() {
   drawRsi(data);
   const noVol = shown.length > 0 && shown.every((b) => b.v == null || +b.v === 0);
   if (noVol !== !!S.noVol) { S.noVol = noVol; layoutVolume(); }
-  S.drawn = data.map((d) => ({ t: d.time - IST, c: d.close }));
+  S.drawn = data.map((d) => ({ t: d.time - IST, c: d.close, h: d.high, l: d.low }));
   renderStyle(data, shown);
   for (const l of S.lines) candles.removePriceLine(l);
   S.lines = [];
@@ -689,6 +689,7 @@ function paperOpen() { return S.paper ? S.paper.versions.filter((v) => v.status 
 function rsiNow() { const r = S.paper && S.paper.rsi; return r && r.length ? r[r.length - 1] : null; }
 function paperLine() {
   const id = typeof Legs !== "undefined" ? Legs.shown() : null, mine = id && Legs.on() && Legs.mineOf(id);
+  if (typeof Legs !== "undefined" && Legs.telling()) return '<span class="mute">Pull up for every step, each option and the money day by day.</span>';
   const now = innerWidth <= 760 && typeof Legs !== "undefined" && Legs.acting();  // a phone's Trading view: what to do, and what ends the trade in two lines (each option's own row says its stop)
   if (mine && mine.ends) return `${now ? "<b>Nothing for you to do.</b> " : ""}<span class="mute">${esc(now ? mine.ends.replace(/, ([^,]+) or when every leg has closed by its own rule\.$/, " or $1.") : mine.ends)}</span>`;  // its name and money stand under the candles
   if (now && Legs.idle()) return '<b>Nothing for you to do.</b> <span class="mute">No trade is open.</span>';

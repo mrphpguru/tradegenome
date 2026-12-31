@@ -45,6 +45,12 @@ const Story = (() => {
   const seenSteps = () => (st ? st.story.steps.filter((x) => x.n && seen(x.at || x.ms)) : []);
   const curStep = () => { const v = seenSteps(); return v.length ? v[v.length - 1] : null; };
 
+  // the phone's step line under the candles (legs.js): every step that has happened, one for one moment, with its place in the list
+  const told = () => { const a = seenSteps(); return a.filter((x) => !Legs.twin(st.story.steps, x)).map((x) => ({ ...x, ms: x.at || x.ms, i: st.story.steps.indexOf(x) })); };
+
+  // in Replay: the next step the clock has not reached yet
+  const ahead = () => { const i = S.mode === "live" ? -1 : st.story.steps.findIndex((x) => x.n && !seen(x.at || x.ms) && !Legs.twin(st.story.steps, x)); return i < 0 ? null : i; };
+
   // owner 1 Dec: a story link must not show another chart first. The story is asked for at once (in parallel with the
   // live data), the chart is covered with "Opening the story…" until it is drawn, and its timeframe is set early.
   const pre = {};
@@ -150,6 +156,7 @@ const Story = (() => {
     let n = 0, ours = null;  // the step start() selects; another selection (a step link, a tap) ends the hold
     const tick = () => {
       if (stop || !st || st.id !== id || (st.sel !== null && st.sel !== ours) || ++n > 48) return;  // about 12 s
+      if (typeof Legs !== "undefined" && Legs.telling()) { if (ours !== null) st.sel = null; return; }  // a phone: legs.js opens the trade on its newest step
       const steps = st.story.steps.filter((x) => x.n && seen(x.at || x.ms));
       let vr = null;
       try { vr = chart.timeScale().getVisibleRange(); } catch { /* none */ }
@@ -258,6 +265,8 @@ const Story = (() => {
   async function ensureDay(ms) {
     const t = ms / 1000, bars = (S.day && S.day.bars["1H"]) || [];
     if (S.day && seen(ms) && bars.some((b) => b.t <= t && t < b.ct)) return true;
+    // a phone's step line: the hour still forming has no 1H candle yet, the smaller ones reach back to the step; Live stays Live
+    if (S.day && seen(ms) && typeof Legs !== "undefined" && Legs.telling() && (S.day.bars[S.tf] || []).some((b) => b.t <= t) && t >= (S.day.bars[S.tf][0] || {}).t) return true;
     const settle = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 150)));  // after loadDay's own fit (as replay())
     const keep = st, d = new Date(ms).toISOString().slice(0, 10);
     cover(`Opening ${new Date(ms + 19800000).toUTCString().slice(0, 11)} for this step…`);
@@ -281,11 +290,12 @@ const Story = (() => {
     st.sel = i; st.hsel = null;
     await ensureDay(s.at || s.ms);
     if (!st) return;
-    const tf = tfFor(s.at || s.ms, s.tf);
+    const ph = typeof Legs !== "undefined" && Legs.telling(), tf = tfFor(s.at || s.ms, ph ? S.tf : s.tf);  // a phone's step line keeps the candle size it stands on
     if (tf !== S.tf) selectTfFromPanel(tf);
     render();
     const at = (s.at || s.ms) / 1000, idx = (S.drawn || []).findIndex((d) => d.t <= at && at < d.t + TFS.find(([n]) => n === S.tf)[1]);
-    if (idx >= 0) { try { chart.timeScale().setVisibleLogicalRange({ from: idx - 40, to: idx + 25 }); } catch { /* none */ } }
+    const n = ph ? Math.round(chart.timeScale().width() / ChartNav.PX_PER_BAR) : 0;
+    if (idx >= 0) { try { chart.timeScale().setVisibleLogicalRange(ph ? { from: idx - n * 0.65, to: idx + n * 0.35 } : { from: idx - 40, to: idx + 25 }); } catch { /* none */ } }
     panel();
   }
 
@@ -356,7 +366,7 @@ const Story = (() => {
   }
 
   function lines() {
-    if (!on()) return;
+    if (!on() || (typeof Legs !== "undefined" && Legs.telling())) return;
     // doc 102: a numbered story keeps only the axis labels; its levels are drawn from their source candle to their end candle
     const s = st.story, add = (price, color, title, style = 0) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true,
       lineVisible: !s.numbered, title: s.numbered ? "" : title }));
@@ -372,6 +382,7 @@ const Story = (() => {
 
   function draw(ctx, X, paneW, paneH) {
     if (!on()) return;
+    if (typeof Legs !== "undefined" && Legs.telling()) { sign(ctx); updatePos(); follow(); return; }  // a phone: legs.js draws the strikes and the numbered steps, the money stands under the candles
     const s = st.story, Y = (p) => candles.priceToCoordinate(+p), tip = (x, y, w, h, t) => t && S.hoverBoxes.push({ x, y, w, h, tip: t });
     const xs = (ms) => X(ms / 1000), clip = (ms) => (seen(ms) ? ms : S.asOf * 1000);
     // doc 102 (owner 1 Dec): a mark lives on its candle, a level on its own time span — off screen, nothing is drawn
@@ -1196,6 +1207,6 @@ const Story = (() => {
 
   function setup(o) { Object.assign(opt, o); }
 
-  return { setup, open, openReplay, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, headroom, prefetch, free: () => free(), get id() { return st && st.id; }, get story() { return st && st.story; } };
+  return { setup, open, openReplay, close, on, range, ended, replay, told, ahead, focus: (i) => focus(i), newest() { if (st) { st.sel = null; st.hsel = null; render(); panel(); } }, get sel() { return st && st.sel; }, marks, lines, draw, panel, frame, refresh, prices, headroom, prefetch, free: () => free(), get id() { return st && st.id; }, get story() { return st && st.story; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;
