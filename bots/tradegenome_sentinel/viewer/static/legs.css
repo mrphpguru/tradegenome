@@ -59,7 +59,7 @@ body.haslegs #navlatest { left: calc(50% + 54px); right: auto; }
 body.haslegs.has-sheet.live #sheet .sptext { white-space: normal; line-height: 1.35; max-height: 2.7em; }
 @media (max-width: 760px) {  /* pinch zooms there: − and + leave the candles, ⟳ and ≫ stand together at the left */
   body.haslegs #navout, body.haslegs #navin { display: none; }
-  body.haslegs #chartnav { left: 8px; bottom: 74px; transform: none; } body.haslegs #navlatest { left: 42px; right: auto; bottom: 74px; }
+  body.haslegs #chartnav { left: 8px; bottom: 104px; transform: none; } body.haslegs #navlatest { left: 42px; right: auto; bottom: 104px; }
 }
 /* the Story's POSITION box for such a trade */
 .storypanel .stposr .stv { float: right; font: 600 14px "Geist Mono", ui-monospace, monospace; } .storypanel .stposr .stv.up { color: var(--go); } .storypanel .stposr .stv.dn { color: var(--stop); }
@@ -73,3 +73,14 @@ body.haslegs.has-sheet.live #sheet .sptext { white-space: normal; line-height: 1
 @media (max-width: 760px) { details.cmore { display: none; } }
 details.cmore > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: 13px; color: var(--ink-2); }
 details.cmore > summary::before { content: "▸"; margin-right: 6px; } details.cmore[open] > summary::before { content: "▾"; }
+/* a phone, one question for each screen (drawing 140): Trading = the money now and every option; Story = the words and the money's way */
+#legs.ph .lgbar .pick { flex: 0 1 auto; min-height: 38px; font-size: 14px; } #legs.ph .lgbar { justify-content: space-between; padding: 5px 8px; }
+#legs.ph .lgbar .tot { font-size: 22px; letter-spacing: -.3px; } #legs.ph .tot.up, #legs.ph .v.up { color: var(--go); } #legs.ph .tot.dn, #legs.ph .v.dn { color: var(--stop); }
+.lgleg { display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; gap: 10px; align-items: center; min-height: 32px; padding: 0 8px; border-top: 1px solid var(--rule); font-size: 13px; }
+.lgleg .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lgleg span { font: 12px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); white-space: nowrap; } .lgleg .v { font: 600 13px "Geist Mono", ui-monospace, monospace; text-align: right; }
+#legs .lgstep { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; padding: 0 8px 6px; align-items: center; }
+#legs .lgstep button { min-height: 44px; border: 1px solid var(--rule); border-radius: 8px; background: var(--s2); color: var(--ink); font: inherit; font-size: 20px; cursor: pointer; } #legs .lgstep button:disabled { opacity: .35; }
+#legs .lgstep b { font-size: 13px; font-weight: 600; } #legs .lgstep small { color: var(--ink-2); font-weight: 400; font-size: 12px; } #legs .lgstep p { margin: 1px 0 0; font-size: 12.5px; line-height: 1.35; height: 4.05em; overflow: hidden; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+#legs.tell .lgrow .h { display: none; } #legs.tell .lgrow canvas { height: 54px; }
+/* the header has three rows at most (owner 31 Dec 2026): in Replay the date row takes the trend strip's place; a story picks its own day */
+@media (max-width: 760px) { body:not(.is-live) #biasribbon { display: none; } body.story header .daynav, body.story header .pill.asof { display: none; } }

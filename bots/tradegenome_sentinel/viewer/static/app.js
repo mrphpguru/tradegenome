@@ -108,8 +108,9 @@ S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch {
 // owner 6 Dec 2026 ("vol bar is not proper"): a market that reports no volume (NIFTY is an index: no traded volume) gets
 // no empty strip — the pane hides and the switch says why. Volume comes back by itself where the candles carry it.
 function layoutVolume() {
-  const rsiOn = !!(S.paper && S.paper.rsi && S.paper.rsi.length && S.rsiOn);
-  const on = S.vol && !S.noVol && !rsiOn;  // the strip under the candles holds RSI on NIFTY (an index's volume is not traded volume)
+  const acting = typeof Legs !== "undefined" && Legs.acting() ? Legs.shown() : null;  // a phone's Trading view: RSI only under the trade it ends
+  const rsiOn = !!(S.paper && S.paper.rsi && S.paper.rsi.length && S.rsiOn) && (!acting || acting.startsWith("rsi5232|"));
+  const on = S.vol && !S.noVol && !rsiOn && !acting;  // the strip under the candles holds RSI on NIFTY (an index's volume is not traded volume)
   rsiSeries.applyOptions({ visible: rsiOn });
   chart.priceScale("rsi").applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 }, visible: false });
   const tag = $("rsitag");
@@ -330,7 +331,7 @@ function render() {
   const drawn = selF && selSt !== "pending" && !near.some(({ f }) => f.id === S.sel) ? [...near, { f: selF, st: selSt }] : near;
   // Trading view: the nearest active liquidity above and below, active levels near price and the levels taken / swept
   // inside the Liquidity taken window (tradeview.js liquidity); no zones are drawn there.
-  const shownFacts = storyOn ? [] : S.clear ? drawn.filter(({ f }) => f.id === S.sel) : trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
+  const shownFacts = storyOn || (typeof Legs !== "undefined" && Legs.acting()) ? [] : S.clear ? drawn.filter(({ f }) => f.id === S.sel) : trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
     const tk = f.events.filter((e) => ["taken", "sweep"].includes(e.kind) && ts(e.at) <= S.asOf);
     return { f, st: stateAt(f, S.asOf), price: +f.price, taken_at: tk.length ? ts(tk[tk.length - 1].at) : null };
   }), S.ref, S.atr15, S.asOf, (S.liq ? S.liq.window_min : 240) * 60) : drawn;
@@ -591,10 +592,10 @@ function deckLevels() {
   // an exchange market's own levels, as gold's Asian range (owner 7 Dec 2026: the NIFTY footer was empty): the day's
   // opening range and the previous day's high / low / close
   if (S.exch) {
-    const lv = exchLevels(S.asOf), today = lv.map((x) => istDay(x.from)).sort().pop();
+    const words = innerWidth <= 760 ? plainLevel : (n) => n, lv = exchLevels(S.asOf), today = lv.map((x) => istDay(x.from)).sort().pop();
     for (const x of lv.filter((y) => istDay(y.from) === today)) {
-      if (x.kind === "pd") out.push({ price: x.h, name: "PDH", id: null }, { price: x.l, name: "PDL", id: null }, { price: x.c, name: "PDC", id: null });
-      else out.push({ price: x.h, name: `${x.name} H`, id: null }, { price: x.l, name: `${x.name} L`, id: null });
+      if (x.kind === "pd") out.push({ price: x.h, name: words("PDH"), id: null }, { price: x.l, name: words("PDL"), id: null }, { price: x.c, name: words("PDC"), id: null });
+      else out.push({ price: x.h, name: words(`${x.name} H`), id: null }, { price: x.l, name: words(`${x.name} L`), id: null });
     }
   }
   return out;
@@ -687,8 +688,10 @@ const inrS = (v) => `${v < 0 ? "−" : "+"}₹${Math.abs(Math.round(v)).toLocale
 function paperOpen() { return S.paper ? S.paper.versions.filter((v) => v.status === "open") : []; }
 function rsiNow() { const r = S.paper && S.paper.rsi; return r && r.length ? r[r.length - 1] : null; }
 function paperLine() {
+  if (innerWidth <= 760 && S.view === "analysis") return "";  // Analysis is the market only: a trade stands in Trading and in Story
+  if (innerWidth <= 760 && typeof Story !== "undefined" && Story.on() && Legs.on()) return '<span class="mute">Pull up for every step, each option and the money day by day.</span>';
   const id = typeof Legs !== "undefined" ? Legs.shown() : null, mine = id && Legs.on() && Legs.mineOf(id);
-  if (mine && mine.ends) return `<span class="mute">${esc(mine.ends)}</span>`;  // its name and money stand under the candles: here what ends it
+  if (mine && mine.ends) return `${innerWidth <= 760 ? "<b>Nothing for you to do.</b> " : ""}<span class="mute">${esc(mine.ends)}</span>`;  // its name and money stand under the candles: here what ends it
   const v = id ? paperOpen().find((x) => x.story === id) : paperOpen()[0];  // the trade picked under the candles (doc 116-3)
   if (!v) {  // no RSI 52/32 trade: this market's first open builder or paper trade
     const t = S.mode === "live" && ((id && Legs.mineOf(id)) || S.trades.find((x) => x.market === CMD.key && x.state === "open"));
@@ -757,7 +760,7 @@ function loadTrades() {
   fetch("/api/coach/trades").then((r) => r.json()).then((d) => {
     const was = JSON.stringify(S.trades);
     if (d.trades && !(d.error && S.trades.length)) S.trades = d.trades;
-    if (JSON.stringify(S.trades) !== was) { renderOthers(); renderCoach(); renderDeck(); }
+    if (JSON.stringify(S.trades) !== was) { renderOthers(); renderCoach(); renderDeck(); scheduleSessions(); }
   }).catch(() => {});
 }
 function othersOn() { return COOK && S.mode === "live"; }
@@ -4626,6 +4629,8 @@ function drawPeriods(ctx, tsc, paneW, paneH, sec) {
   });
   ctx.restore();
 }
+// a phone says a level in words (owner 31 Dec 2026: "what is those line not clear")
+const plainLevel = (n) => ({ PDH: "Yesterday high", PDL: "Yesterday low", PDC: "Yesterday close" }[n] || n.replace("OR 15m H", "Opening high").replace("OR 15m L", "Opening low").replace("OR 1h H", "First hour high").replace("OR 1h L", "First hour low"));
 function drawExchSessions(bg, fg, clock, o) {
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = $("chart").clientHeight - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -4667,7 +4672,7 @@ function drawExchSessions(bg, fg, clock, o) {
     }
   }
   const storyOn = typeof Story !== "undefined" && Story.on();  // a story is one trade: its own marks, not the day's levels
-  if ((o.or || o.pd) && !storyOn) {
+  if ((o.or || o.pd) && !storyOn && !(typeof Legs !== "undefined" && Legs.acting())) {
     fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic"; fg.lineWidth = 1;
     const placed = taken.slice();  // labels never pile up (nor on the day labels): a label moves down until it overlaps none
     const tight = paneW < 420 || paneH < 230, edge = paneW < 420 ? 5 : 78;  // a phone or a low chart (wide: left of the price lines' own names): short names by the price axis, never on the candles
@@ -4682,7 +4687,7 @@ function drawExchSessions(bg, fg, clock, o) {
       for (const [px, name] of rows) {
         const y = candles.priceToCoordinate(+px); if (y === null) continue;
         fg.beginPath(); fg.moveTo(Math.max(a, 0), y); fg.lineTo(Math.min(e, paneW), y); fg.stroke();
-        if (tight) { names.push({ y, name: name.replace("OR 15m", "OR15").replace("OR 1h", "OR1h"), col: fg.strokeStyle, r: L.kind === "pd" ? 0 : L.name === "OR 15m" ? 1 : 2 }); continue; }
+        if (tight) { names.push({ y, name: paneW < 420 ? plainLevel(name) : name.replace("OR 15m", "OR15").replace("OR 1h", "OR1h"), col: fg.strokeStyle, r: L.kind === "pd" ? 0 : L.name === "OR 15m" ? 1 : 2 }); continue; }
         const label = `${name} ${(+px).toFixed(DP)}`, w = fg.measureText(label).width + 4, lx = Math.min(Math.max(a + 4, 2), paneW - w - 6);
         let ly = y - 3;
         while (placed.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += 12;
