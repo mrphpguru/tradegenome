@@ -30,3 +30,11 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - Under them: one strategy button, the money once, each option in one row with its distance ("NIFTY is 260 above", "your insurance"), then "Nothing for you to do" and what ends the trade.
 - An option with no price yet says "no price yet" and "–", never ₹0.
 - The header is untouched. Laptop and tablet are unchanged. Code: branch `claude/project-thread-uuzfp3`, not on main. Story and Analysis come next, after his answer on Trading.
+
+**31 Dec 2026, 17:25 IST, a straddle in Trading** (owner 17:16 IST: "In trading view show me how it will display straddel trade"). Private copy with his real paper trade of 28 Dec at 10:06 IST. Same screen as RSI 52/32, with these differences:
+- The call and the put share one strike: one line, "Sold both 25,250".
+- An option with its own stop says it ("stop at 88.3"); one without a stop says NIFTY's distance.
+- An option entered again says what the earlier try cost ("in again after −₹1,222, stop at 87.1"), so the row adds up.
+- The last line gives the loss limit, the profit limit and the time. No RSI line: it ends no straddle.
+- Story now opens the trade on the screen (it opened RSI 52/32 while the straddle was shown).
+- To decide: an intraday trade needs small candles (5M in the copy); the page keeps the candle size he used last.
