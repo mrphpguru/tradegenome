@@ -92,6 +92,7 @@ that edits `strategies/ir_eval.py`. How the two work side by side: memory `two-a
 On the to-do list since 29 Dec 15:24 IST (his words: "Include in to do with doc 116"): `docs/TODO.md`, lines 116-1 to 116-8, same order as here.
 
 1. Drawing 137: leg rows and Your money under the candles on the real chart page. Approved 29 Dec, being built by dev1: [mockup 137](mockups/137_chart_legs/README.md)
+   - Drawing 140 (31 Dec 2026, WAITS for the owner, do not build): the phone's Trading view as one story, [mockup 140](mockups/140_trade_story_view/README.md)
    (options only, hybrid, weeks and months). The split itself (§1 to 3) he agreed 29 Dec 14:18 IST ("All good").
 2. Sentinel makes and shows the Story of the trades it runs, inside the chart. Approved 29 Dec 21:54 IST ("Ok"), built the same evening, not live yet.
 3. Trading view: strikes on the candles, a switch between open trades.
