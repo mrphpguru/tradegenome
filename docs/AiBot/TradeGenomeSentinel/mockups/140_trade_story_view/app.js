@@ -61,27 +61,19 @@ const list = () => `<div class="menu" id="menu"><p>Open now</p>${Object.entries(
 
 function draw() {
   const T = D[cur], ph = $(".phone"), sc = $("#screen");
-  const btn = (id, cl, html, label) => `<button class="${cl}" data-do="${id}" aria-expanded="${open === id}"${label ? ` aria-label="${label}"` : ""}>${html}</button>`;
-  const ctx = view === "analysis" ? btn("trend", "sel dn", `<span>▼ ${T.market.short}</span><i>▾</i>`) + `<span class="tfd"><i>1D ▼</i><i>4H ▼</i></span>`
-    : btn("menu", "sel", `<span>${T.name}</span><i>▾</i>`) + `<b class="sum ${T.pnl == null ? "none" : cls(T.pnl)}">${T.pnl == null ? "No trade" : inr(T.pnl)}</b>`;
-  const top = `<header class="h3"><div class="r1">${btn("market", "mk0", `NIFTY <b>${n0(T.spot)}</b> <i>▾</i>`)}${btn("live", "live", `● ${T.live} ▾`)}<span class="ic">${btn("bell", "ib", ico("bell") + "<em>7</em>", "Alerts")}${btn("drawer", "ib", ico("menu"), "Everything else")}</span></div>
-  <div class="r2">${btn("tf", "tfb", `${T.tfn} <i>▾</i>`, "Timeframe")}<span class="vw">${["analysis", "story", "trading"].map((v) => `<button data-v="${v}" class="${v === view ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</span></div>
-  <div class="r3">${ctx}</div></header>`;
+  const V = { analysis: "🔬", story: "📖", trading: "🎯" }, h = (cl, t, n) => `<button class="${cl}" data-do="same" aria-label="${n}">${t}</button>`;
+  const top = `<header class="cur"><div class="r1">${h("mkb", "NIFTY <small>▾</small>", "Markets")}${h("chip", `● ${T.live} ${T.live === "LIVE" ? `<u>1H 3m</u> ⚡` : ""}`, "Live or replay")}<span class="hb">${h("ib", "📒", "Your trades")}${h("ib", "🔔<em>7</em>", "Alerts")}${h("ib", "⊞", "Several charts")}${h("ib", '☰<s></s>', "Menu")}</span></div>
+  <div class="r2"><span class="tabs">${["1M", "3M", "5M", "15M", "30M", "1H", "4H"].map((t) => `<button data-do="same" class="${t === T.tfn ? "on" : ""}">${t}</button>`).join("")}</span>${h("ib", "✎", "Drawing tools")}<span class="vsw">${["analysis", "story", "trading"].map((v) => `<button data-v="${v}" class="${v === view ? "on" : ""}" aria-label="${v}">${V[v]}${v === view ? " " + v[0].toUpperCase() + v.slice(1) : ""}</button>`).join("")}</span>${h("ib", "⚙", "Chart settings")}</div>
+  ${view === "story" ? "" : `<div class="r3"><button class="rib${T.live === "LIVE" ? "" : " off"}" data-do="same">${T.live === "LIVE" ? "<b>▼ leaning down −40</b><span>1D▼ 4H▼ 1H…</span><em>NSE open · 19m left</em>" : "<span>The trend of that day stands here</span>"}</button></div>`}</header>`;
   const say = (b, p, n) => `<div class="say"><b>${b}</b><p>${p}</p>${n ? `<p class="n"><span>Next check</span> ${n}</p>` : ""}</div>`;
+  const strat = `<div class="str8"><button class="sel" data-do="menu" aria-expanded="${open === "menu"}"><span>${T.name}</span><i>▾</i></button><b class="sum ${T.pnl == null ? "none" : cls(T.pnl)}">${T.pnl == null ? "No trade" : inr(T.pnl)}</b></div>`;
   const body = view === "analysis" ? `<div class="pic" id="pic"></div>${lvls(T)}`
-    : view === "story" ? `<div class="pic s" id="pic"></div><div class="play"><button data-play="-1" aria-label="Step back">‹</button><button data-play="0">▶ Play from the start</button><button data-play="1" aria-label="Step forward">›</button></div>${steps(T)}`
-    : `<div class="pic" id="pic"></div>${T.legs.length ? `<div class="legs">${legs(T)}</div>` : ""}${say(T.act, T.rule, T.next)}`;
-  const row = (t, d, o) => `<button data-do="none" class="${o ? "on" : ""}"><b>${t}</b>${d ? `<small>${d}</small>` : ""}</button>`;
-  const POP = {
-    menu: list,
-    market: () => `<div class="menu mega" data-pop><p>India</p><div class="g2">${row("NIFTY", "2 trades open", 1)}</div><p>CoinDCX</p><div class="g2">${row("Gold")}${row("Silver")}${row("Natural gas")}${row("Crude oil")}</div><div class="ft">${row("All markets and strategies ›")}</div></div>`,
-    tf: () => `<div class="menu tfm" data-pop><div class="g4">${["1M", "3M", "5M", "15M", "30M", "1H", "4H", "1D"].map((t) => `<button data-do="none" class="${t === T.tfn ? "on" : ""}">${t}</button>`).join("")}</div>${cur === "straddle" ? "" : "<small>This 1H candle closes in 3 minutes</small>"}</div>`,
-    live: () => `<div class="menu" data-pop>${row("Live", "The chart follows the market", T.live === "LIVE")}${row("Replay a past day", "Pick a date and walk through it", T.live !== "LIVE")}</div>`,
-    trend: () => `<div class="menu tr" data-pop><div class="tx"><b>${T.market.head}</b><p>${T.market.say}</p></div></div>`,
-    bell: () => `<div class="menu" data-pop><div class="tx"><b>Alerts</b><p>Opens the alerts list, as today.</p></div></div>`,
-    drawer: () => `<div class="veil" data-do="drawer"></div><aside class="drw" data-pop><div class="dh"><b>More</b><button data-do="drawer" aria-label="Close">✕</button></div><p>You</p>${row("Your trades", "Orders and journal")}${row("Open positions", "All markets")}<p>This chart</p>${row("Several charts", "More than one on one screen")}${row("Draw on the chart")}${row("Chart settings", "Candles, indicators, sessions")}${row("Candle closing times")}${row("What the marks mean")}<p>App</p>${row("Price feed", "Working, last checked now")}${row("Light or dark")}</aside>` };
+    : view === "story" ? `<div class="pic s" id="pic"></div>${strat}<div class="play"><button data-play="-1" aria-label="Step back">‹</button><button data-play="0">▶ Play from the start</button><button data-play="1" aria-label="Step forward">›</button></div>${steps(T)}`
+    : `<div class="pic" id="pic"></div>${strat}${T.legs.length ? `<div class="legs">${legs(T)}</div>` : ""}${say(T.act, T.rule, T.next)}`;
   sc.innerHTML = top + body + `<div class="nav">${["Today", "Markets", "Journal", "Alerts", "Rules"].map((s, i) => `<span class="${i === 1 ? "on" : ""}">${ico(["sun", "bars", "book", "bell", "shield"][i])}${s}</span>`).join("")}</div>
-  ${tip ? `<div class="tip" role="status">${TIPS(T)[tip]}</div>` : ""}${POP[open] ? POP[open]() : ""}`;
+  ${tip ? `<div class="tip" role="status">${TIPS(T)[tip]}</div>` : ""}${open === "same" ? '<div class="tip" role="status">This stays as it is today.</div>' : ""}${open === "menu" ? list() : ""}`;
+  const on = $(".tabs .on"); on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 30;
+  if (open === "menu") { const m = $("#menu"), r = $(".str8").offsetTop; m.style.top = "auto"; m.style.bottom = `${sc.clientHeight - r + 4}px`; }
   const p = $("#pic"); p.innerHTML = svg(T, p.clientWidth, p.clientHeight);
   const at = $(".steps .at"); if (at) at.parentElement.scrollTop = at.offsetTop - at.parentElement.offsetTop - 8;
   document.querySelectorAll(".try button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === view && b.dataset.k === cur));

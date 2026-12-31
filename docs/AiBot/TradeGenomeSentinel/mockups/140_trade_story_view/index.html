@@ -2,14 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three screens, one question each</title>
 <meta name="claude:search" content="Clickable drawing of three phone screens for one option trade: Analysis shows the market, Trading shows what matters now, Story replays what happened step by step. Also Trading with no open trade and a straddle.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="page.css"></head><body><div class="wrap">
-<header class="top"><h1>Three screens, one question each</h1><p>This is a drawing, nothing is built. The header is three rows on every screen. Tap anything in it.</p></header>
+<header class="top"><h1>Three screens, one question each</h1><p>This is a drawing, nothing is built. Tap Analysis 🔬, Story 📖 and Trading 🎯 in the header, or the buttons here.</p></header>
 <div class="try" role="group" aria-label="What to look at"><button data-k="rsi" data-v="trading" id="t1">Trading</button><button data-k="rsi" data-v="story" id="t2">Story</button><button data-k="rsi" data-v="analysis" id="t3">Analysis</button><button data-k="idle" data-v="trading" id="t4">Trading, no trade open</button><button data-k="straddle" data-v="trading" id="t5">Trading, straddle</button></div>
 <div class="phone"><div id="screen"></div></div>
-<div class="txt"><h2>The three rows of the header</h2><dl>
-<div><dt>Row 1: which market, live or a past day</dt><dd>The market opens a menu of all markets. The bell opens alerts. The last button opens a side drawer with everything else.</dd></div>
-<div><dt>Row 2: which timeframe, which screen</dt><dd>All timeframes stand in one small menu, so nothing is cut off at the side.</dd></div>
-<div><dt>Row 3: what this screen is about</dt><dd>Trading and Story: the strategy and its money. Analysis: the trend. The words that were in the header stand under the candles.</dd></div>
-</dl><h2>What each screen is for</h2><dl>
+<div class="txt"><p>The header is your current one, unchanged: the same rows, buttons and look. Only the part below it is new.</p><h2>What each screen is for</h2><dl>
 <div data-for="analysis"><dt>Analysis: what is NIFTY doing?</dt><dd>Trend and price levels. Never a trade, never your money.</dd></div>
 <div data-for="trading"><dt>Trading: do I have to do anything now?</dt><dd>Your money now, what ends or starts the trade, the next check. Never what happened earlier.</dd></div>
 <div data-for="story"><dt>Story: what happened, and why?</dt><dd>One trade from its first minute, step by step on the candles. You can play it again. Never a button to act.</dd></div>
