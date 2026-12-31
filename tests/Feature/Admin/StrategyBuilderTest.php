@@ -389,6 +389,13 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
         $b->call('startWindow', '')->assertSet('ir.setup.0.window', ['from' => '00:00', 'to' => '23:59']);
         $this->assertFalse(MarkCatalog::valid('poi:supply', 'xau'));
+        foreach (MarkCatalog::levelGroups('xau', true) as $g) {  // every pill is an item the rule can hold
+            foreach (array_keys($g['main'] + $g['more']) as $it) {
+                $this->assertTrue(MarkCatalog::valid($it, 'xau'), $it);
+            }
+        }
+        $groups = MarkCatalog::levelGroups('xau', true);
+        $this->assertSame(['poi:order_block', 'poi:fvg'], array_keys(end($groups)['main']));
         $this->assertArrayNotHasKey('poi:fvg', collect(MarkCatalog::levelGroups('xau'))->flatMap(fn ($g) => $g['main'] + $g['more'])->all());
     }
 

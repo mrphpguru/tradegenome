@@ -170,7 +170,11 @@ class MarkCatalog
         }
         if ($zones) {  // poi-1 (owner 31 Dec 2026, "POI … OB FVG"): the level start only; a zone counts until price first comes back to it
             $poi = self::entry('poi')['param'];
-            $out[] = ['title' => 'Untouched zones (POI), made before the start window', 'main' => array_map('ucfirst', array_intersect_key($poi['words'], array_flip($poi['values']))), 'more' => []];
+            $main = [];
+            foreach ($poi['values'] as $v) {
+                $main['poi:'.$v] = ucfirst($poi['words'][$v]);
+            }
+            $out[] = ['title' => 'Untouched zones (POI), made before the start window', 'main' => $main, 'more' => []];
         }
 
         return $out;
