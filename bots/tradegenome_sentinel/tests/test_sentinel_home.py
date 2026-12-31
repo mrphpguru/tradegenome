@@ -181,3 +181,5 @@ def test_the_one_loader_is_on_every_page_and_draws_the_logo_of_the_launch_screen
     for other in (home.STATIC / "tgshell.js", root / "resources" / "js" / "test-wait.js"):
         text = other.read_text(encoding="utf-8")
         assert all(d in text for d in lids) and candles in text, other.name
+    eye = re.search(r'"(M4 46 [^"]+Z)"', loader).group(1)  # the travelling eye is Sentinel's own mark (the rail's logo)
+    assert eye in (home.STATIC / "tgshell.js").read_text(encoding="utf-8")

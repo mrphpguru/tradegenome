@@ -1,6 +1,6 @@
 ---
 name: one-loader
-description: 31 Dec 2026 - the one animated loader (logo's eye + tradeGenome) for every tap that waits, on Laravel and Sentinel pages; tgloader.js, mockup 138; waits for the owner's yes to go live
+description: 31 Dec 2026 - the one animated loader (logo's eye + tradeGenome) for every tap that waits, on Laravel and Sentinel pages; tgloader.js, mockup 138
 metadata:
   type: project
 ---
@@ -14,7 +14,7 @@ tap (`fetch`), so no page calls it. Polls show nothing. On a chart only a day, a
 
 **Why:** a slow tap looked dead. Measured on the T40 itself the same day: most pages answer in 0.1 to 0.5 s, the first opening after a
 quiet spell up to 1.4 s (Account, Today); the rest of a phone's wait is probably its connection (not measured).
-**How to apply:** never add another spinner. The logo's shapes also live in `tgshell.js` (launch, [[app-launch-screen]]) and `test-wait.js`; a test
+**How to apply:** never add another spinner. The Sentinel eye (tgshell.js LOGO) goes round it in place of the logo's blue dot (owner 31 Dec 11:59 IST: "Yah if you put our sentinel eyes in place of blue dot"). The logo's shapes also live in `tgshell.js` (launch, [[app-launch-screen]]) and `test-wait.js`; a test
 keeps the three equal. Going live needs `npm run build` and a restart of `sentinel@home` (new address `/tgloader.js`), no chart restart.
 Lesson: Livewire 3.8 with `navigate.show_progress_bar` false does not start at all ("Alpine is not defined"), so its bar is hidden in `app.css`.
 A browser test without the T40's `tg_test` password: a private `mysqld --datadir=<scratch>` on its own port, then the same journey script.

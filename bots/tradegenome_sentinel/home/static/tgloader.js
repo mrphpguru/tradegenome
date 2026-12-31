@@ -12,46 +12,53 @@
   // The logo, the shapes of tgshell.js MARK (centre 255,256); test_sentinel_home.py keeps the copies equal
   const LIDS = ["M193 192Q140 215 110 256Q140 297 193 320Q150 256 193 192Z", "M318 192Q370 215 400 256Q370 297 318 320Q361 256 318 192Z"];
   const CANDLES = [[205, 262, 287, 249, 297], [229, 248, 280, 235, 290], [253, 252, 274, 242, 283], [277, 222, 256, 207, 269], [301, 205, 236, 193, 248]];
-  const ORBIT = "M380 155A170 149 0 0 1 130 357A170 149 0 0 1 380 155"; // the logo's dot leaves its place, goes round the eye and comes home
+  // In the place of the logo's dot: the Sentinel eye (tgshell.js LOGO, owner 31 Dec). It goes round the big eye, looking at it, and comes home to (380,155)
+  const SENTINEL = ["M4 46 Q46 2 88 46 Q46 90 4 46 Z", 13], RX = 200, RY = 129.3, HOME = Math.atan2(-101 / RY, 125 / RX);
+  const path = (name, x, y) => `@keyframes ${name} { ${Array.from({ length: 49 }, (_, i) => {
+    const p = Math.min(1, Math.max(0, (i / 48 - 0.06) / 0.74)), a = HOME + 2 * Math.PI * (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+    return `${(i / 0.48).toFixed(2)}% { transform: translate(${x(a, p).toFixed(1)}px, ${y(a, p).toFixed(1)}px); }`;
+  }).join(" ")} }`;
+  const ROUND = path("orbit", (a) => 255 + RX * Math.cos(a), (a) => 256 + RY * Math.sin(a)) + path("look", (a, p) => -11 * Math.cos(a) * Math.sin(Math.PI * p), (a, p) => -6 * Math.sin(a) * Math.sin(Math.PI * p));
   const wave = (s) => { let d = ""; for (let x = 60; x <= 650; x += 6) d += `${d ? "L" : "M"}${x} ${(256 + s * 46 * Math.sin((x - 205) * Math.PI / 96)).toFixed(1)}`; return d; };
-  const MARK = `<svg viewBox="58 80 394 352" aria-hidden="true"><defs>
+  const MARK = `<svg viewBox="6 96 498 312" aria-hidden="true"><defs>
     <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="400" y2="0"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>
     <clipPath id="c"><path d="M193 192Q255 160 318 192Q361 256 318 320Q255 352 193 320Q150 256 193 192Z"/></clipPath></defs>
-    <path class="track" d="${ORBIT}"/>
+    <ellipse class="track" cx="255" cy="256" rx="${RX}" ry="${RY}"/>
     <g class="eye"><g clip-path="url(#c)"><g class="dna"><path d="${wave(1)}"/><path d="${wave(-1)}"/></g></g>
     <g fill="url(#g)">${LIDS.map((d) => `<path d="${d}"/>`).join("")}</g>
     ${CANDLES.map(([x, b, e, w1, w2], i) => `<g class="k" style="--i:${i}"><rect x="${x - 6}" y="${b}" width="12" height="${e - b}"/><rect x="${x - 1.5}" y="${w1}" width="3" height="${w2 - w1}"/></g>`).join("")}</g>
-    ${[5, 4, 3, 2, 1, 0].map((i) => `<path class="dot" style="--i:${i}" stroke-width="${40 - i * 5}" pathLength="1" d="${ORBIT}"/>`).join("")}</svg>`;
+    ${[3, 2, 1, 0].map((i) => `<g class="dot" style="--i:${i}"><g transform="scale(${0.94 - i * 0.16}) translate(-46 -46)"><path d="${SENTINEL[0]}"/><circle class="look" cx="46" cy="46" r="${SENTINEL[1]}"/></g></g>`).join("")}</svg>`;
   const CSS = `:host { all: initial; --bg_: var(--tg-bg, var(--bg, Canvas)); --s1_: var(--tg-s1, var(--s1, Canvas)); --ink_: var(--tg-ink, var(--ink, CanvasText));
       --ink3_: var(--tg-ink-3, var(--ink-3, GrayText)); --rule_: var(--tg-rule-2, var(--rule-2, GrayText)); --go_: var(--tg-go, var(--go, LinkText)); --accent_: var(--tg-accent, var(--accent, LinkText));
-      --t: 2.6s; position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; visibility: hidden; opacity: 0; pointer-events: none;
+      --under_: var(--bg_); --t: 2.6s; position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; visibility: hidden; opacity: 0; pointer-events: none;
       transition: opacity .2s ease, visibility 0s .2s; font-family: var(--tg-ui, var(--ui, system-ui, sans-serif)); }
     :host([data-on]) { visibility: visible; opacity: 1; transition: opacity .24s ease; }
     :host([data-on=page]) { pointer-events: auto; cursor: progress; background: color-mix(in srgb, var(--bg_) 80%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
     .box { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; }
-    svg { display: block; width: min(52vw, 40vh, 15rem); height: auto; overflow: visible; }
+    svg { display: block; width: min(66vw, 46vh, 19rem); height: auto; overflow: visible; }
     .name { font-size: clamp(1.5rem, min(7vw, 7vh), 2.5rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; color: var(--ink_); margin-top: .25rem; white-space: nowrap; }
     .name b { font-weight: 600; color: transparent; background: linear-gradient(90deg, var(--go_), var(--accent_), var(--go_)) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; animation: sheen var(--t) linear infinite; }
     .slow { min-height: 1.5rem; margin-top: .75rem; font-size: .875rem; color: var(--ink3_); }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    :host([data-on=card]) .box, :host([data-on=strip]) .box { background: var(--s1_); border: 1px solid var(--rule_); border-radius: 1.25rem; padding: 1rem 1.5rem 1.125rem; box-shadow: var(--tg-shadow-2, var(--shadow-2, none)); }
-    :host([data-on=card]) svg { width: 7rem; } :host([data-on=card]) .name { font-size: 1.25rem; }
+    :host([data-on=card]) .box, :host([data-on=strip]) .box { --under_: var(--s1_); background: var(--s1_); border: 1px solid var(--rule_); border-radius: 1.25rem; padding: 1rem 1.5rem 1.125rem; box-shadow: var(--tg-shadow-2, var(--shadow-2, none)); }
+    :host([data-on=card]) svg { width: 9rem; } :host([data-on=card]) .name { font-size: 1.25rem; }
     :host([data-on=card]) .slow, :host([data-on=strip]) .slow { display: none; }
     :host([data-on=strip]) { place-items: start center; } :host([data-on=strip]) .box { flex-direction: row; gap: .5rem; margin-top: 7rem; padding: .25rem .875rem .25rem .5rem; border-radius: 999px; }
-    :host([data-on=strip]) svg { width: 3.25rem; } :host([data-on=strip]) .name { font-size: 1rem; margin: 0; }
+    :host([data-on=strip]) svg { width: 4rem; } :host([data-on=strip]) .name { font-size: 1rem; margin: 0; }
     .s1 { stop-color: var(--go_); } .s2 { stop-color: var(--accent_); }
     .track { fill: none; stroke: var(--ink_); stroke-width: 1.5; opacity: .1; }
     .eye { transform-origin: 255px 256px; animation: blink var(--t) ease-in-out infinite; }
     .dna { fill: none; stroke: var(--accent_); stroke-width: 4; stroke-linecap: round; animation: strand var(--t) linear infinite; }
     .k { fill: var(--go_); transform-origin: 255px 256px; animation: twist var(--t) cubic-bezier(.45, 0, .55, 1) infinite; animation-delay: calc(var(--i) * .09s); }
-    .dot { fill: none; stroke: var(--accent_); stroke-linecap: round; stroke-dasharray: .0001 1; opacity: calc(1 - var(--i) * .17); animation: orbit var(--t) cubic-bezier(.6, .02, .3, 1) infinite; animation-delay: calc(var(--i) * .035s); }
+    .dot { opacity: calc(1 - var(--i) * .28); transform: translate(380px, 155px); animation: orbit var(--t) linear infinite; animation-delay: calc(var(--i) * .045s); }
+    .dot path { fill: var(--under_); stroke: var(--accent_); stroke-width: 6; stroke-linejoin: round; } .look { fill: var(--accent_); animation: look var(--t) linear infinite; animation-delay: inherit; }
     :host(:not([data-on])) * { animation-play-state: paused !important; }
     @keyframes twist { 0%, 12% { transform: scaleY(1); fill: var(--go_); } 30% { transform: scaleY(-1); fill: var(--accent_); } 48% { transform: scaleY(1); fill: var(--go_); } 62% { transform: scaleY(-.55); fill: var(--accent_); } 76%, 100% { transform: scaleY(1); fill: var(--go_); } }
     @keyframes strand { 0%, 8% { transform: translateX(0); opacity: 0; } 24%, 60% { opacity: .55; } 78% { opacity: 0; } 100% { transform: translateX(-192px); opacity: 0; } }
-    @keyframes orbit { 0%, 6% { stroke-dashoffset: 0; } 80%, 100% { stroke-dashoffset: -1; } }
+    ${ROUND}
     @keyframes blink { 0%, 84% { transform: scaleY(1); } 89% { transform: scaleY(.07); } 95%, 100% { transform: scaleY(1); } }
     @keyframes sheen { to { background-position: -200% 0; } }
-    @media (prefers-reduced-motion: reduce) { :host, :host([data-on]) { transition: none; } .eye, .dna, .k, .dot, .name b { animation: none; } .dna { opacity: 0; } }`;
+    @media (prefers-reduced-motion: reduce) { :host, :host([data-on]) { transition: none; } .eye, .dna, .k, .dot, .look, .name b { animation: none; } .dna { opacity: 0; } }`;
 
   let host = null, said = null, slow = null, slowT = 0, leaving = 0, waiting = 0, cardT = 0;
   const show = (kind) => {
