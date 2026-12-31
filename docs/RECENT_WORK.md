@@ -5,6 +5,7 @@ understand what we did in few days". It summarises; the detail is in the dated l
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
+- **31 Dec, checked 12:08 IST: live at `26185c80`**: the one animated loader on every tap that waits (mockup 138); `npm run build`, `sentinel@home` restarted, no chart restart.
 - **31 Dec 08:14 IST: live at `549b6930`**: tablet faults fixed on the Story page, the strategy page, the top bar and the Sentinel chart header (page files only, no restarts). Tablet sizes are part of every design test now.
 - **31 Dec 07:52 IST: live at `21282e9a`**: the On paper list shows each strategy's paper numbers beside its backtest (page files only, no restarts).
 - **31 Dec 07:10 IST: live at `aebde4bb`**: the chosen stage name on a strategy's screen has no box (page file only).
@@ -30,7 +31,6 @@ the docs named below. Correct this page when something below changes, especially
   last section), owner's yes 11:16 IST; only `sentinel-feedwatch` restarted. It shows as a staged change in the live copy: normal, a fast-forward to
   main takes it over (if `pages.py` changed again on main: `git restore --staged --worktree` that file first). Same way since 11:26 IST:
   `ops/slow_report.py` + `ops/linux/run_slow_tests.sh` (what a failed test night means; no service restarted).
-- **On main, not live (31 Dec):** the one animated loader (mockup 138), waits for the owner's yes. A deploy that includes it before then shows it to him unasked; it needs `npm run build` and a `sentinel@home` restart.
 - **On main, not live (30 Dec):** two database readers moved out of `context/`, same results (TODO 30 Dec); they go with the next deploy.
 - For NSE/MCX orders read **doc 115 §0** (take-over page: state, on, off, missing).
 
