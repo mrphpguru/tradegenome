@@ -509,6 +509,30 @@
      5
     ]
    },
+   "ny_0830": {
+    "name": "New York 08:30 (US data time)",
+    "tz": "America/New_York",
+    "at": "08:30",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "ny_1530": {
+    "name": "New York 15:30",
+    "tz": "America/New_York",
+    "at": "15:30",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
    "nse_open": {
     "name": "NSE open",
     "tz": "Asia/Kolkata",
@@ -672,6 +696,17 @@
      "world"
     ],
     "about": "09:30-16:00 New York: the day a value area / volume profile is usually built from."
+   },
+   {
+    "id": "ny_0830_1530",
+    "name": "New York 08:30–15:30",
+    "short": "NY 8:30–15:30",
+    "from": "ny_0830",
+    "to": "ny_1530",
+    "sets": [
+     "world"
+    ],
+    "about": "08:30-15:30 New York, the day range an Asian-session gold plan marks (owner 31 Dec 2026: \"8:30 to 3:30 est, mark high and low\")."
    },
    {
     "id": "ny_ib",

@@ -137,3 +137,5 @@ question in `docs/TODO.md` (18 Dec 2026 LATER lines). Volume profile levels (VAH
 ## 25 Dec 2026 · sess-1.3
 
 Named windows gain `ldn_ny` (London–New York overlap, the same window as `world.overlap`, by test) and `newyork_ib` (first hour from 08:00 New York; `ny_ib` stays the stock market's, 09:30). `pick` is gone: the builder's Session card lists every window by its catalog name (`SessionCatalog::sessionStarts`). A rule window may say `{session, part: 'after'}`: from the session's end to the end of the trading day.
+
+31 Dec 2026: `ny_0830_1530` (New York 08:30–15:30, anchors `ny_0830` / `ny_1530`) for the owner's Asian-session gold rule: "mark the New York 8:30 to 3:30 high and low".
