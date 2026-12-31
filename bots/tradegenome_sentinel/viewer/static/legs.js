@@ -249,10 +249,13 @@ const Legs = (() => {
   function buildPhone(L) {
     const el = u.el, past = telling();
     el.className = `ph ${past ? "tell" : "act"}`;
-    el.innerHTML = `<div class="lgbar"><button type="button" class="pick" aria-haspopup="true" title="Pick another trade"></button><b class="tot"></b></div>` +
+    el.innerHTML = `<div class="lgbar"><button type="button" class="pick" aria-haspopup="true" title="Pick another trade"></button>${past || u.off ? "" : `<button type="button" class="lgview" aria-pressed="${!!u.graph}">${u.graph ? "Table" : "Graph"}</button>`}<b class="tot"></b></div>` +
       (u.off ? "" : past ? '<div class="lgstep"><button type="button" data-d="prev" aria-label="Step before">‹</button><div><b></b><p></p></div><button type="button" data-d="next" aria-label="Next step">›</button></div><div class="lgrow money" data-r="0"><div class="h"><b class="n"></b><b class="v"></b><span></span></div><canvas></canvas></div>'
+        : u.graph ? `<div class="lggraph">${L.map((ls, i) => `<div class="lgrow${ls[0].cp === "future" ? " fut" : ""}" data-r="${i + 1}"><div class="h"><b class="n"></b><span></span><b class="v"></b></div><canvas></canvas></div>`).join("")}</div>`
         : L.map((ls, i) => `<div class="lgleg" data-l="${i}"><div><b class="n"></b><small></small></div><span></span><b class="v"></b></div>`).join(""));
     el.querySelector(".pick").onclick = (e) => { e.stopPropagation(); if (u.pop && !u.pop.hidden) closeList(); else openList(e.currentTarget); };
+    // the options as a table or as graphs under the candles, on the same clock: one tap on them turns one into the other (owner 31 Dec 2026)
+    el.querySelectorAll(".lgview, .lgleg, .lggraph").forEach((q) => { q.onclick = () => { u.graph = !u.graph; try { keepSet("tg.leggraph", u.graph ? "on" : "off"); } catch { /* this visit only */ } build(); }; });
     el.querySelectorAll(".lgstep button").forEach((q) => { q.onclick = () => { const n = Story.stepNow(); if (n && n[q.dataset.d] != null) { Story.focus(n[q.dataset.d]); scheduleSessions(); } }; });
     fit(); scheduleSessions();
   }
@@ -348,7 +351,9 @@ const Legs = (() => {
     const line = (g, pts, col, w, dash = []) => { if (pts.length < 2) return; g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); g.setLineDash([]); };
     const steppy = (rows) => { const out = []; let v = null; for (const [ms, y] of rows) { const x = X(ms); if (x == null) continue; if (v != null) out.push([x, v]); out.push([x, y]); v = y; } return out; };
     const band = (g, H, pts, y0, above, below) => { if (pts.length < 2) return; for (const [col, a, h] of [[above, 0, y0], [below, y0, H - y0]]) { g.save(); g.beginPath(); g.rect(0, a, W0, h); g.clip(); g.globalAlpha = 0.24; g.fillStyle = col; g.beginPath(); g.moveTo(pts[0][0], y0); pts.forEach((p) => g.lineTo(...p)); g.lineTo(pts[pts.length - 1][0], y0); g.fill(); g.restore(); } };
-    const tags = (g, H, ts) => { const kept = []; for (const q of ts) { q[0] = Math.max(8, Math.min(H - 8, q[0])); if (kept.every((k) => Math.abs(k[0] - q[0]) >= 14)) kept.push(q); }
+    const tags = (g, H, ts) => { const kept = []; for (const q of ts) { q[0] = Math.max(8, Math.min(H - 8, q[0]));
+      const hit = phone() && kept.find((k) => Math.abs(k[0] - q[0]) < 14);  // a small graph: two names too near stand one under the other
+      if (hit) { const y = hit[0] + (q[0] <= hit[0] ? -14 : 14); q[0] = y >= 8 && y <= H - 8 ? y : hit[0] + (q[0] <= hit[0] ? 14 : -14); } if (kept.every((k) => Math.abs(k[0] - q[0]) >= 14)) kept.push(q); }
       for (const [y, s, col, full] of kept) { if (full) { g.fillStyle = col; g.beginPath(); g.roundRect(W0 + 2, y - 8, g.measureText(s).width + 8, 16, 3); g.fill(); } g.fillStyle = full ? PAL.k("s1") : col; g.fillText(s, W0 + 6, y + 0.5); } };
     const marks = [...new Set(P.legs.flatMap((l) => [l.open_ms, l.close_ms]))].filter((x) => x != null && x <= T0).map(X).filter((x) => x != null).map((x) => Math.round(x) + 0.5);
     el.querySelectorAll(".lgrow").forEach((row) => {
@@ -371,12 +376,16 @@ const Legs = (() => {
         return;
       }
       const ls = L[k - 1], seen = ls.filter((l) => l.open_ms <= T), cur = seen[seen.length - 1], sh = cur && shut(cur, T), st = cur && last(cur.stop, T), v = val(ls), swap = seen.some((l) => l.name !== seen[0].name), w = waits(ls, T);
+      const tiny = phone() && !telling();  // a phone's graph: one short line over it, the prices stand on the graph
       const uAt = (t) => { const q = under(P, t); return q; }, u0 = cur && cur.strike != null ? uAt(cur.open_ms) : null, u1 = cur && cur.strike != null ? uAt(sh ? cur.close_ms : T) : null;
       const away = (q) => { const d = (cur.strike - q) * (cur.cp === "put" ? -1 : 1); return `${num(Math.abs(d))} ${d >= 0 ? "away" : "past"}`; };
+      if (tiny) { put(row.querySelector(".n"), `${verb(ls[0])} ${short(cur || ls[0])}`); put(V, !cur ? "" : blind(cur, T) ? "–" : inr(v), "v " + cls(v)); put(sm, !cur ? "not open yet" : sh ? w ? "closed, waits to enter again" : "closed" : blind(cur, T) ? "no price yet" : seen.length > 1 ? `in again after ${inr(v - pl(cur, T))}` : ""); }
+      else {
       put(row.querySelector(".n"), `${verb(ls[0])} ${(cur || ls[0]).name}${seen.length > 1 && !swap ? (seen.length === 2 ? ", a second time" : `, ${seen.length} times`) : ""}`);
       put(V, cur ? inr(v) : "", "v " + cls(v));
       put(sm, !cur ? "Not open yet" : cur.cp === "future" ? `Entry ${rs(cur.open_px)}, ${sh ? "exit" : "now"} ${rs(px(cur, T))}. Its picture is the candles above: the shaded part`
         : `${swap ? `replaced ${seen.length - 1} time${seen.length > 2 ? "s" : ""} · ` : ""}${phone() && !sh ? `${rs(cur.open_px)} → ` : `Entry ${rs(cur.open_px)}, `}${sh ? `exit ${rs(px(cur, T))}${w ? w.price != null ? `, again at ${rs(w.price)}` : ", waits to enter again" : ""}` : `${phone() ? "" : "now "}${rs(px(cur, T))}${st ? `, stop ${rs(st[1])}` : ""}`}${u0 != null && u1 != null ? phone() ? ` · ${away(u1)}${sh ? " at close" : ""}` : ` · From strike: ${away(u0)} at start, ${away(u1)} ${sh ? "at close" : "now"}` : ""}`);
+      }
       if (!pic) return;
       start();
       const shown = ls.filter((l) => l.open_ms <= T0), tg = [];
@@ -391,7 +400,7 @@ const Legs = (() => {
           line(g, pts, gone ? C.ink2 : C.ink, 1.8);
           const [cx, cy] = pts[pts.length - 1], col = pl(l, e) >= 0 ? C.go : C.stop;
           if (gone) { line(g, [[cx - 4, cy - 4], [cx + 4, cy + 4]], col, 2.4); line(g, [[cx + 4, cy - 4], [cx - 4, cy + 4]], col, 2.4); }
-          else { g.fillStyle = C.ink; g.beginPath(); g.arc(cx, cy, 3.5, 0, 7); g.fill(); tg.push([cy, px(l, e).toFixed(1), col, 1]); const q = last(l.stop, e); if (q) tg.push([Y(q[1]), "stop", C.stop]); tg.push([y0, sold ? "sold" : "bought", C.ink2]); }
+          else { g.fillStyle = C.ink; g.beginPath(); g.arc(cx, cy, 3.5, 0, 7); g.fill(); tg.push([cy, tiny ? num2(px(l, e)) : px(l, e).toFixed(1), col, 1]); const q = last(l.stop, e); if (q) tg.push([Y(q[1]), tiny ? `stop ${num2(q[1])}` : "stop", C.stop]); if (!tiny || !q || q[1] !== l.open_px) tg.push([y0, tiny ? `in ${num2(l.open_px)}` : sold ? "sold" : "bought", C.ink2]); }
         }
       }
       stop(); tags(g, H, tg);
@@ -455,7 +464,7 @@ const Legs = (() => {
     const wrap = document.getElementById("chartwrap");
     u.el = document.createElement("div"); u.el.id = "legs"; u.el.hidden = true; wrap.after(u.el);
     u.cv = document.createElement("canvas"); u.cv.id = "legfg"; wrap.append(u.cv);
-    try { u.off = keepGet("tg.legs") === "off"; u.want = keepGet("tg.trade"); } catch { /* shown */ }
+    try { u.off = keepGet("tg.legs") === "off"; u.want = keepGet("tg.trade"); u.graph = keepGet("tg.leggraph") === "on"; } catch { /* shown */ }
     chart.subscribeCrosshairMove((p) => {
       if (!u.P) return;
       const d = p && p.point && p.logical != null ? S.drawn[Math.round(p.logical)] : null, h = d ? (d.t + sec()) * 1000 - 1 : null;  // the bar's own time: the event's is the chart's shifted one
