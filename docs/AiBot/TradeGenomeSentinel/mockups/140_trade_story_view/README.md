@@ -38,3 +38,8 @@ Clickable drawing, phone first: https://claude.ai/artifact/GabCVgabQ8B5PWBo3ozKS
 - The last line gives the loss limit, the profit limit and the time. No RSI line: it ends no straddle.
 - Story now opens the trade on the screen (it opened RSI 52/32 while the straddle was shown).
 - On the private copy a trade that began today on small candles opens on 5M by itself; his own pick stays, and another trade or view gives his size back. Suggested by us, waits for his answer.
+
+**31 Dec 2026, 17:40 IST, table or graph** (owner 17:27 IST: "Good now it is coming. Can we give graphical view. When click the tdbular view of option turns to graphical view. So that while trading I can see how options behaves"). On the private copy:
+- One tap on the option rows, or on the Graph button beside the strategy, turns them into one graph for each option; one tap turns them back. The choice is remembered.
+- The graphs are the laptop's own leg rows (`legs.js`), on the same clock as the candles above: the option's price, where it was sold or bought, its stop, a cross where it was stopped. Green = that option earns, red = it loses.
+- The candles keep the biggest share (253 px of candles, 170 px of graphs at 360 x 700); more than two options scroll inside their own area.
