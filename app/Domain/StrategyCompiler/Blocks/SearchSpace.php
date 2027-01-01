@@ -210,6 +210,17 @@ final class SearchSpace
                 $out[] = ['id' => 'hold_min', 'name' => 'Time in trade', 'long' => 'Close after this long in the trade', 'group' => 'settings', 'now' => $now.' minutes', 'values' => $vals];
             }
         }
+        // from the loss split (owner 1 Jan 2027, "analyse all losing trades and find the cause"): losers that first went +1R,
+        // and one side doing all the losing; both are tried here and judged like everything else
+        if (($ir['manage'] ?? []) === []) {
+            $out[] = ['id' => 'breakeven', 'name' => 'Stop to entry', 'long' => 'Move the stop to the entry price at', 'group' => 'settings', 'now' => 'never',
+                'values' => [['label' => 'never', 'ops' => []], ...array_map(fn ($r) => ['label' => 'at +'.rtrim(rtrim(number_format($r, 1), '0'), '.').'R',
+                    'ops' => [['at' => ['manage'], 'set' => [['block' => 'manage', 'params' => ['kind' => 'breakeven', 'at_r' => (float) $r]]]]]], $c['breakeven_r'])]];
+        }
+        if (($ir['side'] ?? 'both') === 'both' && ($ir['direction_from'] ?? null) !== null) {
+            $out[] = ['id' => 'side', 'name' => 'Trades', 'long' => 'Buys, sells or both', 'group' => 'settings', 'choice' => true, 'now' => 'buys and sells',
+                'values' => array_map(fn ($v, $l) => ['label' => $l, 'ops' => [['at' => ['side'], 'set' => $v]]], ['both', 'long', 'short'], ['buys and sells', 'buys only', 'sells only'])];
+        }
         $n = (int) ($ir['max_trades_per_day'] ?? 1);
         $out[] = ['id' => 'trades_day', 'name' => 'Trades a day', 'long' => 'At most this many trades a day', 'group' => 'settings', 'now' => (string) $n,
             'values' => array_map(fn ($k) => ['label' => (string) $k, 'ops' => [['at' => ['max_trades_per_day'], 'set' => $k]]], array_values(array_unique([...$c['trades_per_day'], $n])))];

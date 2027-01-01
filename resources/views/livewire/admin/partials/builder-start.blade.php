@@ -18,11 +18,11 @@
     $groups = [
         'indicator' => ['Indicator', 'RSI, EMA, ATR, MACD, Supertrend, ADX, Bollinger, SMA', ['rsi_level', 'rsi_band', 'price_vs_ema', 'atr_level', 'macd_level', 'supertrend_side', 'adx_level', 'bands_side', 'price_vs_sma'], ['Ichimoku', 'Pivots / CPR']],
         'price' => ['Price', 'Above / below a level such as the previous day high; at a zone or channel line; a range not too small or too wide; room to the next level', ['price_vs_level', 'zone_side', 'range_size', 'room_to_level'], ['Round numbers', "Today's open"]],
-        'candle' => ['Candle', 'Engulfing, rejection, strong, inside then a break; green / red', ['candle_side', 'candle_colour'], []],
+        'candle' => ['Candle', 'Engulfing, rejection, strong, inside then a break; green / red; big enough', ['candle_side', 'candle_colour', 'candle_size'], []],
         'volume' => ['Volume', "Traded volume against its average, price against the day's VWAP", ['volume_level', 'price_vs_vwap'], []],  // volume-1, 29 Dec 2026
         'options' => ['Options & VIX', 'India VIX, ATM IV, PCR, OI', [], ['India VIX', 'ATM IV', 'PCR', 'OI']],
         'day' => ['Day', 'Between times'.($hasOptions ? ', expiry day' : ''), array_values(array_filter(['time_between', $hasOptions ? 'expiry_day' : null])), ['Monday only', 'Gap up / down']],
-        'trend' => ['Trend', "Up or down by highs and lows, trend line direction, fast EMA over slow EMA, Sentinel's bias", ['structure_side', 'trend_line_side', 'ema_pair', 'bias_side'], []],
+        'trend' => ['Trend', "Up or down by highs and lows, trend line direction, fast EMA over slow EMA, Sentinel's bias, the last session's move", ['structure_side', 'trend_line_side', 'ema_pair', 'bias_side', 'session_move'], []],
     ];
     $sideTag = ['long' => '▲ Buy if', 'short' => '▼ Sell if', 'any' => 'Trade if'];
     $story = $trigger ?? ['start' => '', 'ways' => [], 'neither' => '', 'guard' => ''];

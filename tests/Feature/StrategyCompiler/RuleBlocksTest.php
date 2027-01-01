@@ -44,6 +44,12 @@ class RuleBlocksTest extends TestCase
         $ir['day_limits'] = ['max_wins' => 1, 'same_side' => true];
         $this->assertSame([], $this->errors($ir));
         $this->assertStringContainsString('a later trade that day only the way the first one went', (new \App\Domain\StrategyCompiler\Blocks\IrRenderer(new Vocabulary))->dayLimits($ir['day_limits']));
+        // session-move-1 / candle-size-1 (1 Jan 2027): the last session's move and the candle size are checks like the others
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'session_move', 'params' => ['session' => ['session:ny_0830_1530'], 'side' => 'with_direction']],
+            ['block' => 'candle_size', 'params' => ['tf' => '5m', 'min_atr' => 0.8]]]]];
+        $this->assertSame([], $this->errors($ir));
+        $this->assertContains('ways[0].all[0].params.side: must be one of with_direction, up, down', $this->errors(array_replace_recursive($ir, ['ways' => [['all' => [['params' => ['side' => 'sideways']]]]]])));
+        unset($ir['ways']);
         $ir['day_limits']['same_side'] = 'yes';
         $this->assertContains('day_limits.same_side: is true or left out', $this->errors($ir));
     }
@@ -505,8 +511,8 @@ class RuleBlocksTest extends TestCase
         $space = app(\App\Domain\StrategyCompiler\Blocks\SearchSpace::class)->of($ir);
         $ids = array_column($space, 'id');
         // 1 Jan 2027 (owner: "work like a data scientist"): the start's own settings and trades a day too; choices carry no neighbours
-        $this->assertSame(['target_r', 'stop_at', 'check_0_bias_side', 'check_0_candle_side', 'start_what', 'start_tf', 'start_window', 'trades_day', 'entry_tf'], $ids);
-        $this->assertSame(['stop_at', 'check_0_bias_side', 'check_0_candle_side', 'start_what', 'start_window', 'entry_tf'], array_column(array_filter($space, fn ($s) => $s['choice'] ?? false), 'id'));
+        $this->assertSame(['target_r', 'stop_at', 'check_0_bias_side', 'check_0_candle_side', 'start_what', 'start_tf', 'start_window', 'breakeven', 'side', 'trades_day', 'entry_tf'], $ids);
+        $this->assertSame(['stop_at', 'check_0_bias_side', 'check_0_candle_side', 'start_what', 'start_window', 'side', 'entry_tf'], array_column(array_filter($space, fn ($s) => $s['choice'] ?? false), 'id'));
         $this->assertNotContains('check_0_range_size', $ids);  // a block the rule does not use is never tried
         $bias = $space[2];
         $this->assertSame('as in the rule', $bias['values'][$bias['at']]['label']);

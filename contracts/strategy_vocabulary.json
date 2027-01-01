@@ -3003,6 +3003,75 @@
       "note": "Only if: a Mark Library candle shape on the last closed candle. above = the shape for a buy, below = for a sell. turn = a rejection or an engulfing candle, either one (29 Dec 2026).",
       "short": "last {tf} candle is {what} {side}"
     },
+    "candle_size": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Candle size",
+      "needs_window": false,
+      "words": "the last closed {tf} candle is at least {min_atr} ATR tall",
+      "short": "last {tf} candle at least {min_atr} ATR",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "5m"
+        },
+        "min_atr": {
+          "type": "number",
+          "min": 0.1,
+          "max": 10,
+          "default": 0.8,
+          "required": true,
+          "unit": "ATR"
+        }
+      },
+      "outputs": [],
+      "note": "candle-size-1 (owner 1 Jan 2027): the start's candle, high to low, against the library ATR(14) of the candles before it."
+    },
+    "session_move": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Last session's move",
+      "needs_window": false,
+      "words": "the last {session} closed {side}",
+      "short": "last {session} closed {side}",
+      "params": {
+        "session": {
+          "type": "marks",
+          "min_items": 1,
+          "max_items": 1,
+          "default": [
+            "session:ny_0830_1530"
+          ],
+          "required": true,
+          "ask": "which session"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "with_direction",
+            "up",
+            "down"
+          ],
+          "default": "with_direction",
+          "required": true,
+          "words": {
+            "with_direction": "the trade's way (up to buy, down to sell)",
+            "up": "up (above its open)",
+            "down": "down (below its open)"
+          },
+          "labels": {
+            "with_direction": "the trade's way",
+            "up": "up",
+            "down": "down"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "session-move-1 (owner 1 Jan 2027): the latest instance of the session that has ended when the trade starts, its close against its open (strategies/levels.move)."
+    },
     "candle_colour": {
       "role": "only_if",
       "kind": "filter",

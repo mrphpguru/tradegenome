@@ -148,7 +148,7 @@ item: a session "session:<id>", or "range:HH:MM-HH:MM" when the video's times ar
 skip / avoid / only trade if" sentence goes where the builder holds it, never in not_fitting when a piece exists: a day
 brake (at most N trades, stop after N losses, N losses in a row = "max_consecutive_losses", "after N losses use the
 5-minute chart" = "after_losses" {{"count": N, "tf": "5m"}}, stop after N wins = "max_wins": "once the target is hit, no more trades
-today" is max_wins 1, "if stopped out, re-enter the same way" is max_trades_per_day 2 + max_wins 1 + "same_side": true, a daily loss limit in R or in "times the risk" = "max_loss_r", which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
+today" is max_wins 1, "if stopped out, re-enter the same way" is max_trades_per_day 2 + max_wins 1 + "same_side": true, "trade with the New York (or any session's) move" is the check "session_move" {{"session": ["session:<id>"], "side": "with_direction"}}, "only a strong / big candle" is "candle_size" {{"tf": ..., "min_atr": 0.8}}, a daily loss limit in R or in "times the risk" = "max_loss_r", which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
 condition in "ways" as a check: the higher-timeframe bias / "trade with the overall trend" = "bias_side" (Sentinel's own
 bias, side "with_direction"; "mode": "with" for "only in the trend's direction", "not_against" for "don't trade against the
 trend / don't fight the higher timeframe" and when unclear; "frames" = the timeframe the video names: "1d" Daily, "4h",

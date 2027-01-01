@@ -1765,6 +1765,47 @@ def candle_colour(D: Day, p: dict) -> bool:
 ONLY_IF["candle_colour"] = candle_colour
 
 
+def session_moved(D: Day, p: dict) -> dict | None:
+    """session-move-1: the last ended instance of the check's session (strategies/levels.move) at the start."""
+    from bots.tradegenome_sentinel.strategies import levels
+    sid = str((p.get("session") or [""])[0]).removeprefix("session:")
+    k = ("session move", sid, D.t)
+    if k not in D.cache:
+        D.cache[k] = levels.move(sid, D.f, D.ir["tz"], D.t) if D.t is not None else None
+    return D.cache[k]
+
+
+def c_session_move(D: Day, p: dict) -> bool:
+    """The last session closed the trade's way (with_direction) or up / down (owner 1 Jan 2027: "trade with the New York move")."""
+    m = session_moved(D, p)
+    if m is None or not m["move"]:
+        return False
+    return m["move"] == {"up": 1, "down": -1}.get(p.get("side", "with_direction"), D.dir)
+
+
+ONLY_IF["session_move"] = c_session_move
+
+
+def candle_size(D: Day, p: dict) -> tuple[float, float] | None:
+    """candle-size-1: (height, the library ATR(14) before it) of the last closed tf candle at the start."""
+    tf = TF_MIN[p.get("tf", "5m")]
+    if D.t is None:
+        return None
+    t0 = D.t - D.t % (tf * MIN) - tf * MIN
+    c = candle(D.f, t0, tf, D.hours)
+    a = atr(D.f, t0, tf, D.tz, 14, D.hours)
+    return None if c is None or not a else (float(c[1]) - float(c[2]), float(a))
+
+
+def c_candle_size(D: Day, p: dict) -> bool:
+    """The last closed candle is at least min_atr x ATR tall (owner 1 Jan 2027: small reaction candles lost in both halves)."""
+    got = candle_size(D, p)
+    return got is not None and got[0] >= float(p.get("min_atr", 0.8)) * got[1]
+
+
+ONLY_IF["candle_size"] = c_candle_size
+
+
 def _vol_starts(D: Day, tf: int) -> tuple[list, dict, list]:
     rows, idx = _ema_day(D, tf, 2)
     k = ("vol_starts", tf, D.hours)
@@ -2906,6 +2947,13 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
     if blk == "price_vs_vwap":
         got = vwap_now(D, tf, at)
         return None if got is None else f"close {_n(got[0])} {_rel(got[0], got[1])} the day's VWAP {_n(got[1])}"
+    if blk == "candle_size":
+        got = candle_size(D, p)
+        return None if not got else f"the last {_tf_words(tf)} candle is {got[0] / got[1]:.2f} ATR tall"
+    if blk == "session_move":
+        m = session_moved(D, p)
+        name = _session_name(str((p.get("session") or [""])[0]).removeprefix("session:"))
+        return None if not m else f"the last {name} went {'up' if m['move'] > 0 else 'down' if m['move'] < 0 else 'nowhere'}, {_n(m['open'])} to {_n(m['close'])}"
     if blk == "candle_side":
         r = _at(D, _side_events(D, tf, p["what"])[0], at, tf)
         side = _want(p["side"], D.dir)

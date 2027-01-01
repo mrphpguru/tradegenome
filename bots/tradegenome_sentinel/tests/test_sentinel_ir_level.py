@@ -153,3 +153,32 @@ def test_untouched_zones_start_a_level_trade_once_and_only_if_made_before_the_wi
     both = rule("bounce", items=(DAY, "poi:order_block"))
     both["setup"][0]["window"] = win
     assert len(trades(gold, both)) >= len(trades(gold, rule("bounce", items=(DAY,)) | {"setup": [{**rule("bounce", items=(DAY,))["setup"][0], "window": win}]}))
+
+
+def test_the_last_sessions_move_and_the_candle_size_checks():
+    """session-move-1 / candle-size-1 (owner 1 Jan 2027, the deep analysis of his Asian-session gold rule): the latest ended
+    instance of a session, its close against its open; the start's candle against the library ATR."""
+    from bots.tradegenome_sentinel.strategies import levels
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")
+    a = int(datetime(2026, 12, 29, 8, 30, tzinfo=ny).timestamp() * 1000)
+    f = {a + k * MIN: (100.0 + k * 0.01, 100.2 + k * 0.01, 99.8 + k * 0.01, 100.0 + k * 0.01 + 0.005) for k in range(420)}
+    m = levels.move("ny_0830_1530", f, "Europe/London", a + 480 * MIN)
+    assert m["move"] == 1 and m["open"] == 100.0 and m["to_ms"] == a + 420 * MIN
+    assert levels.move("ny_0830_1530", f, "Europe/London", a + 60 * MIN) is None, "not ended yet: the one before, which has no prices"
+    assert levels.move("no_such_session", f, "Europe/London", a + 480 * MIN) is None
+    down = {a + k * MIN: (100.0 - k * 0.01, 100.2 - k * 0.01, 99.8 - k * 0.01, 100.0 - k * 0.01 - 0.005) for k in range(420)}
+    assert levels.move("ny_0830_1530", down, "Europe/London", a + 480 * MIN)["move"] == -1
+    for blk in ("session_move", "candle_size"):
+        assert blk in ir_eval.ONLY_IF
+    b = json.loads((REPO / "contracts" / "strategy_vocabulary.json").read_text(encoding="utf-8"))["blocks"]
+    assert b["session_move"]["params"]["side"]["values"] == ["with_direction", "up", "down"] and b["candle_size"]["params"]["min_atr"]["default"] == 0.8
+
+
+def test_a_rule_with_the_new_checks_only_takes_trades_that_pass_them(gold):  # noqa: F811
+    base = rule("bounce", items=(DAY,))
+    ny = {"block": "session_move", "params": {"session": ["session:ny_0830_1530"], "side": "with_direction"}}
+    big = {"block": "candle_size", "params": {"tf": "15m", "min_atr": 0.8}}
+    a, b, c = trades(gold, base), trades(gold, {**base, "ways": [{"side": "any", "all": [ny]}]}), trades(gold, {**base, "ways": [{"side": "any", "all": [big]}]})
+    assert len(b) <= len(a) and len(c) <= len(a)
+    assert ir_eval.coverage({**base, "ways": [{"side": "any", "all": [ny, big]}]}) == []

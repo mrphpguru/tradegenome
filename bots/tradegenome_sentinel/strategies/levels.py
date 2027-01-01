@@ -64,6 +64,21 @@ def _instances(wid: str, tz: str, at: int, back_days: int = 14):
             yield r
 
 
+def move(wid: str, f: dict, tz: str, at: int) -> dict | None:
+    """session-move-1 (owner 1 Jan 2027, the deep analysis of his Asian-session gold rule: trades with the New York move before
+    them won, against it lost): the latest instance of a named window that had ENDED by `at`, as {open, close, move: 1 up |
+    -1 down | 0, from_ms, to_ms}; a window with under min_share of its minutes is skipped for the one before."""
+    share = registry()["min_share"]
+    if not any(w["id"] == wid for w in session_catalog.named()["windows"]):
+        return None
+    for a, b in _instances(wid, tz, at):
+        got = [f[t] for t in range(a - a % MIN, b, MIN) if t in f]
+        if got and len(got) >= share * (b - a) / MIN:
+            o, c = float(got[0][0]), float(got[-1][3])
+            return {"open": o, "close": c, "move": (c > o) - (c < o), "from_ms": a, "to_ms": b}
+    return None
+
+
 def value(ref: str, f: dict, market: str, tz: str, at: int) -> dict | None:
     """{high, low, mid, range} of a level ref at instant `at` (ms) on 1-minute candles f {ms: (o, h, l, c)}."""
     p = parse(ref)
