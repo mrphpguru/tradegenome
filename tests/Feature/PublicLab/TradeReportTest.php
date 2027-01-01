@@ -50,6 +50,15 @@ class TradeReportTest extends TestCase
         $this->assertSame(-5.5, $r['worst']['r']);
         $this->assertSame(['Stopped', 'Target hit'], array_column($r['splits']['How it ended'], 'key'));
 
+        // an older run: its levels come from the extras file beside it
+        $old = StrategyTestRun::create(['strategy_version_id' => $v->id, 'market' => 'xau', 'period' => '3m', 'kind' => 'explore', 'status' => 'queued']);
+        $bare = array_map(fn ($t, $i) => ['conf_ms' => $t['entry_ms'] - 60_000] + array_diff_key($t, ['level' => 1, 'mfe_r' => 1]), $list, array_keys($list));
+        app(RecordTestRun::class)->finish($old, ['trades' => 11, 'net_r' => 12.0, 'win_pct' => 54.5, 'from_ms' => $list[9]['entry_ms'], 'to_ms' => $w['to_ms'], 'trade_list' => $bare]);
+        $this->assertFalse(TradeReport::of($old->fresh())['recorded']);
+        File::ensureDirectoryExists(storage_path('bot-sentinel/strategy-test-runs'));
+        File::put(storage_path('bot-sentinel/strategy-test-runs/run-'.$old->id.'-extras.json'), json_encode(['trades' => [(string) $bare[0]['conf_ms'] => ['level' => 'order block 5118.52–5128.2', 'mfe_r' => 0.2]]]));
+        $this->assertSame('Order block', collect(TradeReport::of($old->fresh())['list'])->firstWhere('level', 'Order block')['level'] ?? null);
+
         // paper shows the exam days everywhere else; the report still never reads them
         app(ChangeStrategyStage::class)($v, 'xau', StrategyStage::Paper, $owner);
         $this->assertSame(10, TradeReport::of($run->fresh())['trades']);

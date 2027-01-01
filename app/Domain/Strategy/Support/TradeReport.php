@@ -22,6 +22,11 @@ final class TradeReport
     public static function of(StrategyTestRun $run): ?array
     {
         $all = array_values(array_filter(TestRunTrades::storedAll($run), fn ($t) => isset($t['r'], $t['entry_ms'])));  // every day, then the exam days taken out here
+        $file = storage_path('bot-sentinel/strategy-test-runs/run-'.$run->id.'-extras.json');  // an older run's levels, worked out later (trade_extras.py)
+        $extra = is_file($file) ? (json_decode((string) file_get_contents($file), true)['trades'] ?? []) : [];
+        if ($extra !== []) {
+            $all = array_map(fn ($t) => $t + array_filter($extra[(string) ($t['conf_ms'] ?? '')] ?? [], fn ($v) => $v !== null), $all);
+        }
         $seen = ExamWindow::mask($all);
         if ($seen === []) {
             return null;
@@ -76,8 +81,9 @@ final class TradeReport
             return 'not named';
         }
         $n = preg_replace('/\(.*?\)/u', '', $name);  // "(5m)"
-        $n = preg_replace('/\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}/u', '', (string) $n);  // a session's clock times
-        $n = preg_replace('/\s*\b\d[\d.,]*\b(\s*(pts|points))?/u', '', (string) $n);  // a price
+        $n = preg_replace('/\d[\d.,:]*\s*[–-]\s*\d[\d.,:]*/u', '', (string) $n);  // a zone's prices, a session's clock times
+        $n = preg_replace('/\s*\b\d[\d.,:]*\b(\s*(pts|points))?/u', '', (string) $n);  // a price
+        $n = preg_replace("/\s+'s\b/u", '', (string) $n);  // "New York 08:30–15:30's low" -> "New York low"
         $n = trim((string) preg_replace('/\s+/u', ' ', (string) $n));
 
         return $n === '' ? $name : ucfirst($n);
