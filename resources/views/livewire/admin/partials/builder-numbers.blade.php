@@ -15,6 +15,7 @@
     <h2 id="nm1">Would it have made money?</h2>
     <p class="tg-st-help">{{ $d($n['from_ms']) }} – {{ $d($n['to_ms'], true) }}, in {{ $n['wallet'] }} money after fees and slippage{{ $n['compounds'] ? ', risk as a % of a wallet that grows and shrinks' : '' }}.</p>
     <x-tg.exam-hidden :hidden="$examHidden ?? null" class="mb-3" />
+    <x-tg.real-costs :result="($run ?? null)?->result ?? []" class="mb-3" />
     <ul class="tg-st-grid">
         <li><b class="{{ $n['net'] >= 0 ? 'up' : 'dn' }}">{{ $s($n['net']) }}</b>after costs</li>
         <li><b>{{ $n['trades'] }}</b>trades · {{ $n['per_week'] }} a week</li>

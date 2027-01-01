@@ -150,20 +150,35 @@ def fee_rate(market: str) -> float:
 SEGMENT = {"nifty": "nse_index_future"}  # a private India market's costs: one lot of its future via the default broker
 
 
-def cost_pts(market: str, entry: float, exit_: float, side: int = 1) -> float:
+def cost_pts(market: str, entry: float, exit_: float, side: int = 1, slip: bool = True) -> float:
     """A trade's costs in price points: CoinDCX fee on both sides plus slippage; an India market the full charges of one
-    lot of its future (options/charges.py, config/option_charges.json) plus slippage."""
+    lot of its future (options/charges.py, config/option_charges.json) plus slippage. slip False: the fees alone (cost-1
+    adds its own spread and slippage, strategies/costs.py)."""
     und = front_future(market)
     seg = SEGMENT.get(market) or (und or {}).get("futures_charges_segment")
+    extra = SLIP * entry if slip else 0.0
     if seg:
         from bots.tradegenome_sentinel.options import catalog, charges
         lot = catalog.per_point(und) if und else (charges.segment(seg, None, charges._cfg().get("default_broker")).get("lots") or {}).get(market, 1)
-        return charges.round_trip_pts(seg, entry, exit_, side, lot) + SLIP * entry
-    return fee_rate(market) * (entry + exit_) + SLIP * entry
+        return charges.round_trip_pts(seg, entry, exit_, side, lot) + extra
+    return fee_rate(market) * (entry + exit_) + extra
 
 
-def priced(rows: list[dict], market: str) -> list[dict]:
-    """The engine's closed trades with this bench's fees: net in points and R."""
+def real_costs(rows: list[dict], market: str, minutes: dict, eng=None, before: int | None = None) -> dict:
+    """cost-1: the same trades with real costs (spread + slippage by order type, strategies/costs.py), shown beside the
+    result until the owner makes real costs the default: {trades, net_r, win_pct, model}."""
+    kind = ((getattr(eng, "ir", None) or {}).get("entry") or {}).get("params", {}).get("type")
+    ts = [t for t in priced(rows, market, minutes=minutes, entry_kind=kind, model="real") if before is None or t["exit_ms"] < before]
+    return {**agg(ts), "model": "real"}
+
+
+def priced(rows: list[dict], market: str, minutes: dict | None = None, entry_kind: str | None = None, model: str | None = None) -> list[dict]:
+    """The engine's closed trades with this bench's fees: net in points and R. The cost model (cost-1, config/costs.json
+    model, or `model`): simple = fees + a fixed slip on the entry; real = fees + half the spread on every market or stop
+    fill + movement slippage (share of the fill minute's range from `minutes`), nothing on a limit target (strategies/costs.py).
+    entry_kind: the rule's entry order type (close | stop | limit)."""
+    from bots.tradegenome_sentinel.strategies import costs
+    real = (model or costs.model()) == "real"
     rate, out = fee_rate(market), []
     for x in rows:
         if x.get("skipped") or x.get("status") not in ("win", "loss", "flat") or not x.get("exit_ms"):
@@ -176,7 +191,11 @@ def priced(rows: list[dict], market: str) -> list[dict]:
         if risk <= 0:
             continue
         sg = 1 if x["side"] in ("long", "buy") else -1
-        net = sg * (xp - float(x.get("roll_pts") or 0) - e) - (1 + int(x.get("rolls") or 0)) * cost_pts(market, e, xp, sg)  # moved to the next future: sold and bought once more
+        if real:
+            each = costs.trade_pts(market, e, xp, entry_kind, x.get("exit_kind"), int(x["entry_ms"]), int(x["exit_ms"]), minutes, cost_pts(market, e, xp, sg, slip=False))
+        else:
+            each = cost_pts(market, e, xp, sg)
+        net = sg * (xp - float(x.get("roll_pts") or 0) - e) - (1 + int(x.get("rolls") or 0)) * each  # moved to the next future: sold and bought once more
         tgt = x.get("target")
         out.append({"side": "long" if sg == 1 else "short", "entry_ms": int(x["entry_ms"]), "exit_ms": int(x["exit_ms"]),
                     "status": "win" if net > 0 else "loss", "net_pts": f"{net:.4f}", "risk_pts": f"{risk:.4f}",
@@ -304,6 +323,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     cache: dict = {}
     short: dict = {}
     fun: dict = {}
+    raw: dict = {}
     warm = max(2, int(getattr(eng, "warm_days", 2)))  # a builder rule's EMAs read back their warm-up (Mark Library ema)
 
     def run_on(mk: str, sets: dict | None = None) -> tuple[list[dict], dict]:
@@ -318,7 +338,10 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
         out = eng.past(mins, **kw)
         short.setdefault(mk, out.get("short_ema") or [])
         fun.setdefault(mk, out.get("funnel"))
-        ts = [t for t in priced(tracker.setups(out, start), mk) if t["exit_ms"] < cut]
+        rows = tracker.setups(out, start)
+        if sets is None:
+            raw[mk] = rows  # cost-1: the same trades priced with real costs beside the result
+        ts = [t for t in priced(rows, mk) if t["exit_ms"] < cut]
         return ts, mins
 
     ts, mins = run_on(market)
@@ -354,6 +377,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
             "short_history": short.get(market) or [], "funnel": fun.get(market),
             "by_session": grouped(ts, tracker.session, "label"), "by_month": grouped(ts, tracker.month, "month"),
             "request": ({"id": int(rid)} if (rid := (st["markets"].get(market) or {}).get("request_id") or st.get("request_id")) else None)}
+    test["real_costs"] = real_costs(raw.get(market) or [], market, mins, eng, cut)
     return {"trades": ts, "full": full, "test": test, "rule_variants": rule_variants, "verdict": code, "verdict_basis": basis, "stamp": stamp,
             "start": start, "cut": cut}
 
@@ -400,12 +424,13 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
     out = eng.past(mins, **kw)
     ts = [t for t in priced(tracker.setups(out, lo), market) if t["exit_ms"] < hi]
     full = agg(ts)
+    real = real_costs(tracker.setups(out, lo), market, mins, eng, hi)
     if progress:
         progress.trades([(t["entry_ms"], t["r"]) for t in ts])
     rr = random_runs(ts, {t: v for t, v in mins.items() if lo <= t < hi}, market, runs, progress=progress) if ts else []
     return {"trades": full["trades"], "net_r": full["net_r"], "win_pct": full["win_pct"],
             "random_beaten_pct": round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None,
-            "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi,
+            "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi, "real_costs": real,
             "short_history": out.get("short_ema") or [], "funnel": out.get("funnel"),
             "trade_list": [{k: t.get(k) for k in ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind",
                                               "status", "r", "ses", "net_pts")} for t in ts]}

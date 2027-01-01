@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "about": "cost-1 (owner 1 Jan 2027: \"build the cost-first backtester module … dynamic spreads, exchange fees, and realistic slippage so net returns reflect true execution profit\"). THE cost model of every chart-rule backtest, search and paper record (strategies/costs.py; bench.priced). Fees stay where they live (config/perp_rules.json for CoinDCX, config/option_charges.json for India); this file adds the spread and the slippage. model simple = the older fixed slip (fee + slip_simple x entry, once); real = fees + half the spread on every market fill + movement slippage on stop and market fills, none on a limit target. Option legs already fill at the stored bid / ask (options/position.py) and are not changed here.",
+  "model": "simple",
+  "slip_simple": 0.00002,
+  "fills": {
+    "about": "How each fill pays. entry: close and stop entries are market fills, a limit entry waits at its price. exit: a target is a resting limit (no spread, no slippage), a stop is a stop-market order, every other exit (time, signal, session end) a market order.",
+    "entry": {"close": "market", "stop": "stop", "limit": "limit"},
+    "exit": {"target": "limit", "stop": "stop"},
+    "other_exit": "market"
+  },
+  "slippage": {
+    "about": "Movement slippage in price points = share x the high-low range of the 1-minute candle the fill falls in (a fast minute costs more). An estimate until our own fills are compared: stop orders fill into the move, market orders less.",
+    "stop": 0.15,
+    "market": 0.05,
+    "limit": 0.0
+  },
+  "spread": {
+    "about": "The bid-ask spread, in basis points of the price, by the IST hour of the fill: the median of fresh stored quotes (MCX / NSE futures: instrument_quotes, bid or ask changed since the last minute, inside the session) in storage/bot-sentinel/costs/spread_profile.json, built by costs.build_profile(); CoinDCX perpetuals from the order-book recorder (news/book.py files now, every minute once the recorder runs), else default_bps. Measured 1 Jan 2027 from the news books (quiet minutes, median): gold 0.03, silver 2.37, natural gas 3.18, crude 1.24 bps.",
+    "default_bps": {"xau": 0.03, "xag": 2.37, "natgas": 3.18, "cl": 1.24, "btc": 1.0, "eth": 1.0, "nifty": 0.8},
+    "fallback_bps": 2.0,
+    "lookback_days": 60
+  }
+}
