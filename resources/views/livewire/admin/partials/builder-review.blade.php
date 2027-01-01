@@ -156,7 +156,7 @@
             @if ($numbers)
                 <p class="tg-st-help">The full result is below: money, every number, the bad days and real-or-luck checks.</p>
             @else
-            <x-tg.exam-hidden :hidden="$examHidden" class="mb-2" />
+            <x-tg.exam-hidden :hidden="$examHidden" :after="$examAfter ?? null" class="mb-2" />
             <x-tg.real-costs :result="$run?->result ?? []" class="mb-2" />
             <dl class="tg-pay-stats">
                 <div><dt>Trades</dt><dd>{{ $kpi['trades'] }}</dd></div>

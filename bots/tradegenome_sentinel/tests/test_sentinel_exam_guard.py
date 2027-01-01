@@ -65,3 +65,11 @@ def test_sentinel_and_laravel_hide_the_same_days():
     lo, hi = exam_guard.window(1_798_785_000_000)  # 2027-01-01 12:00 IST
     day = lambda ms: _t.strftime("%Y-%m-%d", _t.gmtime(ms / 1000 + 19800))  # noqa: E731
     assert (day(lo), day(hi - 1)) == ("2026-10-31", "2026-12-30")
+
+
+def test_an_analysis_reads_the_learning_candles_only(tmp_path):
+    lo, hi = exam_guard.window(NOW)
+    m = {lo - 60_000: 1, lo: 2, hi - 60_000: 3}
+    log = tmp_path / "a.jsonl"
+    assert exam_guard.learning_minutes(m, "rd", now_ms=NOW, log=log) == {lo - 60_000: 1}
+    assert '"stripped"' in log.read_text() and '"minutes": 2' in log.read_text()

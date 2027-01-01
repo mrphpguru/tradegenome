@@ -62,7 +62,7 @@
     @endif
 
     @if ($numbers && $shownStage === 'backtest')
-        <x-tg.exam-hidden :hidden="$examHidden ?? null" />
+        <x-tg.exam-hidden :hidden="$examHidden ?? null" :after="$examAfter ?? null" />
         <x-tg.real-costs :result="$own?->result ?? []" />
         @php $ownKey = $ownList; $head = ['label' => $family ? 'All days it was tested, after costs' : 'Backtest, after costs', 'net' => $numbers['net'], 'unit' => $numbers['unit'], 'trades' => $numbers['trades'], 'won' => $numbers['won']]; @endphp
     @elseif ($numbers)

@@ -5,6 +5,7 @@ days, and every such read is written to the audit log. Laravel's ExamWindow writ
 
     window(now_ms)                          -> (from_ms, to_ms) of today's exam days
     learning_only(trades, who, allow=None)  -> the trades before the exam window; exam trades stripped, the ask logged
+    learning_minutes(minutes, who)          -> the candles before the exam window (every R&D / analysis script reads through it)
     audit(who, action, from_ms, to_ms, **)  -> one JSON line in storage/bot-sentinel/logs/exam-access.jsonl
 
 allow: "search" or "paper" (SCORERS), the only callers that may score exam days; anything else is refused and logged.
@@ -53,3 +54,14 @@ def learning_only(trades: list[dict], who: str, allow: str | None = None, now_ms
     if inside:
         audit(who, "stripped", lo, hi, log, trades=len(inside))
     return [t for t in trades if int(t.get("entry_ms") or 0) < lo]
+
+
+def learning_minutes(minutes: dict, who: str, now_ms: int | None = None, log: Path | None = None) -> dict:
+    """The candles an analysis or R&D script may read (split-rule-1, the owner's standing rule of 1 Jan 2027: "The
+    Out-of-Sample data must remain completely unseen during rule development and parameter tuning"): those before today's
+    exam window. Dropping any is logged as stripped. A one-time final evaluation goes through the search's exam (or paper)."""
+    lo, hi = window(now_ms)
+    kept = {t: v for t, v in minutes.items() if t < lo}
+    if len(kept) < len(minutes):
+        audit(who, "stripped", lo, hi, log, minutes=len(minutes) - len(kept))
+    return kept

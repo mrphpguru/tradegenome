@@ -491,6 +491,7 @@ class LabRequests extends Component
             'paperGoal' => LiveGate::get()['min_paper_trades'],
             'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
             'examHidden' => $own ? (TestRunTrades::masked($own, $own->result ?? [])['exam_hidden'] ?? null) : null,  // split-guard-1
+            'examAfter' => $version ? \App\Domain\PublicLab\Support\ExamWindow::madeAfter($version) : null,  // split-rule-1
             'set' => $set,
             'setNumbers' => $set && $set['rows'] ? BacktestNumbers::forRule($set['rows'], $set, $draft->ir, $market, $set['inr']) : null,
             'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),

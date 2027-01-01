@@ -154,7 +154,7 @@ final class RuleDraftList
     {
         $money = is_array($ir['money'] ?? null) ? $ir['money'] : null;
 
-        $hide = \App\Domain\PublicLab\Support\ExamWindow::hides($run) ? \App\Domain\PublicLab\Support\ExamWindow::window()['from'] : '';  // split-guard-1
+        $hide = \App\Domain\PublicLab\Support\ExamWindow::hidden($run)['from'] ?? '';  // split-guard-1
 
         return Cache::remember('rule-draft-result:1:'.$run->id.':'.$run->updated_at?->timestamp.':'.md5(json_encode([$money, $ir['tz'] ?? null, $hide])), now()->addDays(30), function () use ($run, $ir, $money) {
             $full = $run->relationLoaded('version') || array_key_exists('result', $run->getAttributes()) ? $run : StrategyTestRun::with('version')->find($run->id);

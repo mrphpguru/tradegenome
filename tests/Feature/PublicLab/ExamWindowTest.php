@@ -109,6 +109,26 @@ class ExamWindowTest extends TestCase
         $this->assertCount(9, TestRunTrades::rows($run));
     }
 
+    public function test_days_after_a_used_exam_stay_sealed_and_a_later_version_has_no_clean_exam(): void
+    {
+        // split-rule-1 (owner 1 Jan 2027): one final evaluation, no rule changes from its result
+        [$d, $v, $run] = $this->tested();
+        $w = ExamWindow::window();
+        $usedTo = \Carbon\CarbonImmutable::parse($w['from'])->addDays(1)->toDateString();  // the exam used the first two exam days only
+        StrategySearch::create(['strategy_version_id' => $v->id, 'market' => 'xau', 'status' => 'done', 'plan' => [], 'tests' => 1,
+            'learn_from' => '2026-01-08', 'learn_to' => $w['from'], 'exam_from' => $w['from'], 'exam_to' => $usedTo, 'result' => ['exam' => ['base' => 5]], 'finished_at' => now()->addMinute()]);
+        ExamWindow::forget();
+        $h = ExamWindow::hidden($run);
+        $this->assertSame(\Carbon\CarbonImmutable::parse($usedTo)->addDay()->toDateString(), $h['from'], 'the days after the used exam stay sealed');
+        $this->assertCount(7, TestRunTrades::rows($run));  // 6 learning + the one trade on the used days
+        $this->assertNull(ExamWindow::madeAfter($v), 'the version the exam was taken on is not "made after"');
+
+        $this->travel(5)->minutes();
+        $later = \App\Domain\Strategy\Models\StrategyVersion::create(['strategy_id' => $v->strategy_id, 'version_number' => 2, 'ir' => $v->ir, 'status' => $v->status] + array_intersect_key($v->getAttributes(), array_flip(['compiled_hash', 'ir_hash', 'created_by'])));
+        $this->assertSame($usedTo, ExamWindow::madeAfter($later)['to']);
+        $this->assertStringContainsString('No clean exam for this version', \Illuminate\Support\Facades\Blade::render('<x-tg.exam-hidden :after="$a" />', ['a' => ExamWindow::madeAfter($later)]));
+    }
+
     public function test_an_exam_run_is_never_hidden(): void
     {
         [, , $run] = $this->tested();

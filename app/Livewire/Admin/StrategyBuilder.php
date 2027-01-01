@@ -593,7 +593,8 @@ class StrategyBuilder extends Component
             'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
             'why_none' => $done ? \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $version?->ir ?? $this->ir) : null,
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null,
-            'same' => $done && $version ? $this->sameRule($version, $numbers, $kpi, $res) : null, 'examHidden' => $res['exam_hidden'] ?? null];
+            'same' => $done && $version ? $this->sameRule($version, $numbers, $kpi, $res) : null, 'examHidden' => $res['exam_hidden'] ?? null,
+            'examAfter' => $version ? \App\Domain\PublicLab\Support\ExamWindow::madeAfter($version) : null];  // split-rule-1
     }
 
     /**

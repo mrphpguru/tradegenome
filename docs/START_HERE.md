@@ -73,6 +73,11 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 (strategies, engines, pages, the builder, AI drafts) comes from `config/sessions.json` (doc 75); a missing one is added
 there first, never written in code. SC-1 R17, memory `feedback-global-sessions-everywhere`.
 
+**Standing rule (owner 1 Jan 2027): in-sample / out-of-sample.** Every strategy build keeps the out-of-sample days (the sealed
+days, `exam_guard.window()` / `ExamWindow::window()`) unseen during rule development and tuning; they are used once for
+a final evaluation (the search's exam, or paper) and no rule change may come from that result. R&D scripts read candles
+through `exam_guard.learning_minutes`. Memory `in-sample-out-of-sample-rule`.
+
 ## Map: "I want to…" → use this
 
 | I want to… | It exists here | Read first |

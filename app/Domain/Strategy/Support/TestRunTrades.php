@@ -68,11 +68,10 @@ final class TestRunTrades
      */
     public static function masked(StrategyTestRun $run, array $res): array
     {
-        if (! ExamWindow::hides($run) || ($all = self::storedAll($run)) === []) {
+        if (($w = ExamWindow::hidden($run)) === null || ($all = self::storedAll($run)) === []) {
             return $res;
         }
-        $w = ExamWindow::window();
-        $seen = ExamWindow::mask($all);
+        $seen = ExamWindow::mask($all, $w);
         $hidden = count(array_filter($all, fn ($t) => (int) $t['entry_ms'] >= $w['from_ms']));
         if ($hidden === 0) {
             return $res;
@@ -108,7 +107,7 @@ final class TestRunTrades
         $money = is_array($ir['money'] ?? null) && PerpRules::errors($ir['money']) === [] ? $ir['money'] : null;
         $tz = (string) ($ir['tz'] ?? 'Asia/Kolkata');
 
-        $hide = ExamWindow::hides($run) ? ExamWindow::window()['from'] : '';  // split-guard-1: a masked and a scored read are two entries
+        $hide = ExamWindow::hidden($run)['from'] ?? '';  // split-guard-1: a masked and a scored read are two entries
 
         return Cache::remember('test-run-days:1:'.$run->id.':'.$run->updated_at?->timestamp.':'.md5(json_encode([$money, $tz, $hide])), now()->addDays(30), function () use ($run, $money, $tz) {
             $day = fn ($ms) => CarbonImmutable::createFromTimestampMs((int) $ms)->timezone($tz)->toDateString();
@@ -131,7 +130,7 @@ final class TestRunTrades
     {
         $all = self::storedAll($run);
 
-        return $all !== [] && ExamWindow::hides($run) ? ExamWindow::mask($all) : $all;
+        return $all !== [] && ($w = ExamWindow::hidden($run)) !== null ? ExamWindow::mask($all, $w) : $all;
     }
 
     /** Every setup as stored, oldest first; one an option test could not price has no result. */

@@ -145,3 +145,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Git updated after every deploy](feedback-git-updated-every-deploy.md) — owner 28 Dec: "Git must be updated never miss that"; every deploy ends with TODO line + RECENT_WORK live line + push, same turn
 - [Builder = workshop, Sentinel = the job](builder-workshop-sentinel-job.md) — RULE 29 Dec: research never disturbs Sentinel; from Start paper on Sentinel does everything; Stop = finished until he reopens it; doc 116
 - [Two Claude accounts, two jobs](two-accounts-split.md) — 29 Dec: mrphpguru = builder + the only one in ir_eval.py; dev1 = doc 116 item 1 (chart legs) in its own worktree
+- [In-sample / out-of-sample rule](in-sample-out-of-sample-rule.md) — owner 1 Jan 2027: OOS unseen during development, one final evaluation, no changes from it; ExamWindow::hidden / madeAfter, exam_guard.learning_minutes
