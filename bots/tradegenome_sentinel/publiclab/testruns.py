@@ -127,7 +127,8 @@ def equivalent_code_result(ir: dict, mk: str, bench_dir: Path | None = None) -> 
     return _official(b["public"], (b["baseline"].get("stats") or {}), b["baseline"].get("trades"))
 
 
-TRADE_KEYS = ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind", "status", "r", "ses", "net_pts", "level", "mfe_r")
+TRADE_KEYS = ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind", "status", "r", "ses", "net_pts", "level", "mfe_r",
+              "ctx_session", "ctx_session_move", "ctx_candle_atr", "ctx_trend", "ctx_vol", "ctx_vol_x")  # strategies/trade_context.KEYS
 
 
 def trades_of(ts: list[dict] | None) -> list[dict]:

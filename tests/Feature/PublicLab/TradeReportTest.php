@@ -38,7 +38,8 @@ class TradeReportTest extends TestCase
             $ob = $k <= 5;
             $t0 = $w['from_ms'] - (20 + $k) * $day + 3_600_000;
             $list[] = ['entry_ms' => $t0, 'exit_ms' => $t0 + ($ob ? 5 : 45) * 60_000, 'side' => $ob ? 'short' : 'long', 'exit_kind' => $ob ? 'stop' : 'target',
-                'r' => $ob ? -1.1 : 2.9, 'level' => $ob ? 'the untouched order block (5m)' : 'the previous New York 08:30–15:30 high', 'mfe_r' => $ob ? 0.2 : 3.0];
+                'r' => $ob ? -1.1 : 2.9, 'level' => $ob ? 'the untouched order block (5m)' : 'the previous New York 08:30–15:30 high', 'mfe_r' => $ob ? 0.2 : 3.0,
+                'ctx_session' => 'newyork', 'ctx_session_move' => $ob ? 'against' : 'with', 'ctx_candle_atr' => $ob ? 0.5 : 1.2, 'ctx_trend' => 'with', 'ctx_vol' => 'normal'];
         }
         $list[] = ['entry_ms' => $w['from_ms'] + $day, 'exit_ms' => $w['from_ms'] + $day + 60_000, 'side' => 'long', 'exit_kind' => 'target', 'r' => 3.0, 'level' => 'x', 'mfe_r' => 3.0];
         $run = StrategyTestRun::create(['strategy_version_id' => $v->id, 'market' => 'xau', 'period' => 'all', 'kind' => 'official', 'status' => 'queued']);
@@ -49,6 +50,9 @@ class TradeReportTest extends TestCase
         $this->assertSame(['The previous New York high', 'The untouched order block'], array_column($r['splits']['Level or zone'], 'key'));
         $this->assertSame(-5.5, $r['worst']['r']);
         $this->assertSame(['Stopped', 'Target hit'], array_column($r['splits']['How it ended'], 'key'));
+        $this->assertSame(['Against the New York move', 'With the New York move'], array_column($r['splits']["Last session's move"], 'key'));  // trade-context-1
+        $this->assertSame(['0.8–1.5 ATR', 'Small, under 0.8 ATR'], array_column($r['splits']['Reaction candle size'], 'key'));
+        $this->assertTrue($r['context']);
 
         // an older run: its levels come from the extras file beside it
         $old = StrategyTestRun::create(['strategy_version_id' => $v->id, 'market' => 'xau', 'period' => '3m', 'kind' => 'explore', 'status' => 'queued']);

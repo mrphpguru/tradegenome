@@ -19,7 +19,9 @@ final class TradeReport
     public const MIN_ROW = 5;
 
     /** The splits known when the trade starts: only these can name a reason ("loses most"); how it ended is the result itself. */
-    public const BEFORE = ['Entry hour (IST)', 'Side', 'Level or zone', 'Weekday'];  // a split row with fewer trades is shown but never called a reason
+    public const BEFORE = ['Entry hour (IST)', 'Side', 'Level or zone', "Last session's move", 'Reaction candle size', 'Trend (1-hour EMA)', "Day's volatility", 'Weekday'];
+
+    private const SESSIONS = ['asia' => 'Asia', 'london' => 'London', 'newyork' => 'New York', 'nse_day' => 'NSE day', 'mcx_session' => 'MCX session'];  // a split row with fewer trades is shown but never called a reason
 
     /** @return ?array{trades: int, net_r: float, won: ?int, hidden: int, recorded: bool, splits: array<string, list<array>>, list: list<array>, worst: ?array, best: ?array} */
     public static function of(StrategyTestRun $run): ?array
@@ -37,11 +39,17 @@ final class TradeReport
         $at = fn ($t) => CarbonImmutable::createFromTimestampMs((int) $t['entry_ms'])->timezone('Asia/Kolkata');
         $mins = fn ($t) => isset($t['exit_ms']) ? (int) round(((int) $t['exit_ms'] - (int) $t['entry_ms']) / 60_000) : null;
         $recorded = count(array_filter($seen, fn ($t) => isset($t['mfe_r']))) > 0;
+        $ctx = count(array_filter($seen, fn ($t) => isset($t['ctx_session_move']) || isset($t['ctx_trend']))) > 0;  // trade-context-1
         $splits = [
             'Entry hour (IST)' => self::rows($seen, fn ($t) => $at($t)->format('H').':xx'),
             'Side' => self::rows($seen, fn ($t) => ucfirst((string) ($t['side'] ?? '?'))),
             'Level or zone' => $recorded ? self::rows($seen, fn ($t) => self::level($t['level'] ?? null)) : [],
             'How it ended' => self::rows($seen, fn ($t) => self::ending($t['exit_kind'] ?? null)),
+            "Last session's move" => $ctx ? self::rows($seen, fn ($t) => isset($t['ctx_session_move'])
+                ? ucfirst($t['ctx_session_move']).($t['ctx_session_move'] === 'flat' ? ' ' : ' the ').(self::SESSIONS[$t['ctx_session'] ?? ''] ?? ($t['ctx_session'] ?? '')).' move' : 'not known') : [],
+            'Reaction candle size' => $ctx ? self::rows($seen, fn ($t) => self::candle($t['ctx_candle_atr'] ?? null)) : [],
+            'Trend (1-hour EMA)' => $ctx ? self::rows($seen, fn ($t) => isset($t['ctx_trend']) ? ($t['ctx_trend'] === 'with' ? 'With the trend' : 'Against the trend') : 'not known') : [],
+            "Day's volatility" => $ctx ? self::rows($seen, fn ($t) => isset($t['ctx_vol']) ? ucfirst($t['ctx_vol']).' day' : 'not known') : [],
             'Best move your way before it ended' => $recorded ? self::rows($seen, fn ($t) => self::reach($t['mfe_r'] ?? null)) : [],
             'Time in the trade' => self::rows($seen, fn ($t) => ($m = $mins($t)) === null ? '?' : ($m < 10 ? 'under 10 min' : ($m <= 30 ? '10–30 min' : ($m <= 60 ? '30–60 min' : 'over 60 min')))),
             'Weekday' => self::rows($seen, fn ($t) => $at($t)->format('D')),
@@ -58,10 +66,15 @@ final class TradeReport
         $rs = array_map(fn ($t) => (float) $t['r'], $seen);
 
         return ['trades' => count($seen), 'net_r' => round(array_sum($rs), 2), 'won' => (int) round(100 * count(array_filter($rs, fn ($r) => $r > 0)) / count($rs)),
-            'hidden' => count($all) - count($seen), 'recorded' => $recorded, 'splits' => array_filter($splits),
+            'hidden' => count($all) - count($seen), 'recorded' => $recorded, 'context' => $ctx, 'splits' => array_filter($splits),
             'worst' => ($rows[0]['r'] ?? 0) < 0 ? $rows[0] : null, 'best' => ($r = end($rows)) && $r['r'] > 0 ? $r : null,
             'list' => array_map(fn ($t) => ['when' => $at($t)->format('j M Y, H:i'), 'side' => ucfirst((string) ($t['side'] ?? '')), 'level' => $recorded ? self::level($t['level'] ?? null) : null,
-                'ended' => self::ending($t['exit_kind'] ?? null), 'r' => round((float) $t['r'], 2), 'mfe' => isset($t['mfe_r']) ? (float) $t['mfe_r'] : null, 'mins' => $mins($t)], $seen)];
+                'ended' => self::ending($t['exit_kind'] ?? null), 'r' => round((float) $t['r'], 2), 'mfe' => isset($t['mfe_r']) ? (float) $t['mfe_r'] : null, 'mins' => $mins($t),
+                'around' => $ctx ? implode(' · ', array_filter([
+                    isset($t['ctx_session_move']) ? $t['ctx_session_move'].' '.(self::SESSIONS[$t['ctx_session'] ?? ''] ?? '') : null,
+                    isset($t['ctx_candle_atr']) ? number_format((float) $t['ctx_candle_atr'], 1).' ATR candle' : null,
+                    isset($t['ctx_trend']) ? $t['ctx_trend'].' trend' : null,
+                    isset($t['ctx_vol']) ? $t['ctx_vol'] : null])) : null], $seen)];
     }
 
     /** @return list<array{key: string, n: int, r: float, won: int}> */
@@ -96,6 +109,19 @@ final class TradeReport
     {
         return ['target' => 'Target hit', 'stop' => 'Stopped', 'open_min' => 'Time limit', 'time' => 'Session end', 'session' => 'Session end',
             'signal' => 'Exit signal', 'breakeven' => 'Stopped at entry'][$kind ?? ''] ?? ($kind ? ucfirst(str_replace('_', ' ', $kind)) : 'Other');
+    }
+
+    /** The reaction candle in ATR, by the bands of config/trade_context.json (candle.bands). */
+    private static function candle(mixed $x): string
+    {
+        if ($x === null) {
+            return 'not known';
+        }
+        static $b = null;
+        $b ??= (json_decode((string) file_get_contents(base_path('config/trade_context.json')), true)['candle']['bands'] ?? [0.8, 1.5]);
+        $x = (float) $x;
+
+        return $x < $b[0] ? 'Small, under '.$b[0].' ATR' : ($x <= $b[1] ? $b[0].'–'.$b[1].' ATR' : 'Big, over '.$b[1].' ATR');
     }
 
     private static function reach(?float $r): string

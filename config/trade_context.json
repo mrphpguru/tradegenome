@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "about": "trade-context-1 (phase 2 of the plan \"From idea to paper\", owner 1 Jan 2027 \"Phase 2 tonight\"): the market around every backtest trade, for the trade report (App\\Domain\\Strategy\\Support\\TradeReport) and for any rule's analysis. Read by bots/tradegenome_sentinel/strategies/trade_context.py. Every value comes from the Mark Library (sessions from config/sessions.json, ATR and EMA from marks/indicators). Nothing here changes a rule.",
+  "sessions": {
+    "about": "The last session before a trade: the newest of these named windows (config/sessions.json) that had ended when the trade began, by the market's session set.",
+    "world": ["asia", "london", "newyork"],
+    "nse": ["nse_day"],
+    "mcx": ["mcx_session"]
+  },
+  "flat_share": 0.1,
+  "flat_about": "A session whose close is within flat_share x ATR(14, 1H) of its open is 'flat', neither with nor against.",
+  "candle": {"about": "Reaction candle = the rule's signal candle (closed at conf_ms, the rule's timeframe); size = its high-low / the library ATR(14) of that timeframe.", "atr_period": 14, "bands": [0.8, 1.5]},
+  "trend": {"about": "Trend = the entry price against the library EMA of this period on this timeframe (minutes).", "tf": 60, "period": 200},
+  "volatility": {"about": "The day's volatility = the 24 hours before the trade, high-low, against the median of the same 24-hour range on the days before it.", "days": 20, "calm_below": 0.8, "busy_above": 1.25}
+}

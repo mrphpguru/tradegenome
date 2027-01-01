@@ -40,7 +40,7 @@ UTC = timezone.utc
 from decimal import Decimal
 
 from bots.tradegenome_sentinel import perp_rules
-from bots.tradegenome_sentinel.strategies import tracker
+from bots.tradegenome_sentinel.strategies import trade_context, tracker
 
 FEE = {**perp_rules.fee_by_market(), "nifty": 0.0001}  # crypto fees: config/perp_rules.json (owner 23 Dec 2026)
 FEE_OTHER = perp_rules.fee_other()
@@ -355,6 +355,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
         return ts, mins
 
     ts, mins = run_on(market)
+    ts = _context(ts, mins, market, eng)
     if not mins:
         raise SystemExit(f"no candles for {market}")
     full = agg(ts)
@@ -434,6 +435,7 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
     out = eng.past(mins, **kw)
     ts = [t for t in priced(tracker.setups(out, lo), market, minutes=mins, ir=getattr(eng, "ir", None)) if t["exit_ms"] < hi]
     full = agg(ts)
+    ts = _context(ts, mins, market, eng)
     real = real_costs(tracker.setups(out, lo), market, mins, eng, hi)
     if progress:
         progress.trades([(t["entry_ms"], t["r"]) for t in ts])
@@ -443,7 +445,20 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
             "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi, "real_costs": real,
             "short_history": out.get("short_ema") or [], "funnel": out.get("funnel"),
             "trade_list": [{k: t.get(k) for k in ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind",
-                                              "status", "r", "ses", "net_pts", "level", "mfe_r")} for t in ts]}
+                                              "status", "r", "ses", "net_pts", "level", "mfe_r", *trade_context.KEYS)} for t in ts]}
+
+
+def _context(ts: list[dict], mins: dict, market: str, eng) -> list[dict]:
+    """trade-context-1: the market around each stored trade (strategies/trade_context.py), for the trade report. A rule
+    with no IR (a hand-coded engine) or a failure leaves the trades as they were: the report is never worth a failed test."""
+    ir = getattr(eng, "ir", None)
+    if not ir or not ts:
+        return ts
+    try:
+        return trade_context.add(ts, mins, market, ir)
+    except Exception as e:  # noqa: BLE001
+        print(f"trade context skipped: {type(e).__name__}: {e}"[:200], flush=True)
+        return ts
 
 
 def baseline(st: dict, market: str, res: dict) -> dict:

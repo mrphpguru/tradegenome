@@ -1,6 +1,7 @@
 """The trade report's extras for a backtest made before each trade's level and best move were recorded (phase 1 trade
 report, owner 1 Jan 2027). The rule is run again over the run's own days (the same engine gives the same trades: matched
-by signal time) and, for each stored trade, its level (ir_eval level) and best move your way in R (bench.priced mfe_r)
+by signal time) and, for each stored trade, its level (ir_eval level), best move your way in R (bench.priced mfe_r)
+and the market around it (strategies/trade_context.py ctx_*)
 are written beside the run: storage/bot-sentinel/strategy-test-runs/run-<id>-extras.json = {"trades": {conf_ms: {level, mfe_r}}}.
 Laravel's TradeReport reads it when the stored trades lack them. Nothing in the stored result changes.
 
@@ -25,10 +26,13 @@ def extras(ir: dict, market: str, trades: list[dict], minutes_of=None) -> dict:
         return {}
     lo, hi = min(int(t["entry_ms"]) for t in ts), max(int(t.get("exit_ms") or t["entry_ms"]) for t in ts) + DAY_MS
     mk = ir_eval.MARKET.get(market, market)
-    f = (minutes_of or bench.load_minutes)(mk, lo - (ir_eval.warm_days(ir) + 2) * DAY_MS, hi)
+    f = (minutes_of or bench.load_minutes)(mk, lo - max(ir_eval.warm_days(ir) + 2, 30) * DAY_MS, hi)  # 30: the context reads 20 days of ranges and the 1-hour EMA(200)
     rows = ir_eval.past_ir(ir, f, since_ms=lo - DAY_MS)["setups"]
-    found = {str(t["conf_ms"]): t for t in bench.priced(rows, mk, minutes=f, ir=ir) if t.get("conf_ms") is not None}
-    return {str(t["conf_ms"]): {k: found[str(t["conf_ms"])].get(k) for k in ("level", "mfe_r")} for t in ts if str(t["conf_ms"]) in found}
+    from bots.tradegenome_sentinel.strategies import trade_context
+    priced = bench.priced(rows, mk, minutes=f, ir=ir)
+    found = {str(t["conf_ms"]): t for t in trade_context.add(priced, f, mk, ir) if t.get("conf_ms") is not None}
+    keys = ("level", "mfe_r", *trade_context.KEYS)
+    return {str(t["conf_ms"]): {k: found[str(t["conf_ms"])].get(k) for k in keys} for t in ts if str(t["conf_ms"]) in found}
 
 
 def for_run(run_id: int, conn=None, folder: Path | None = None) -> Path:

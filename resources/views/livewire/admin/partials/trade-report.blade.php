@@ -9,6 +9,9 @@
         <p class="text-sm text-slate-600">{{ $report['trades'] }} trades on the learning days, {{ $r($report['net_r']) }}, {{ $report['won'] }}% won.
             @if ($report['hidden']) The {{ $report['hidden'] }} {{ \Illuminate\Support\Str::plural('trade', $report['hidden']) }} on the exam days are never in this report.@endif
             It explains; it changes nothing in the rule.</p>
+        @if ($report['recorded'] && ! ($report['context'] ?? false))
+            <p class="mt-1 text-sm text-amber-800">The market around each trade (last session, candle size, trend, volatility) was not recorded for this backtest yet.</p>
+        @endif
         @if (! $report['recorded'])
             <p class="mt-1 text-sm text-amber-800">This backtest was made before the level and the best move were recorded. Backtest it again to see them.</p>
         @endif
@@ -43,8 +46,8 @@
             <span x-show="! all">Show every trade ({{ count($report['list']) }})</span><span x-show="all" x-cloak>Hide the trades</span>
         </button>
         <div x-show="all" x-cloak class="overflow-x-auto">
-            <table class="w-full min-w-[36rem] text-sm">
-                <thead><tr class="text-left text-xs text-slate-500"><th class="py-1 pr-2 font-medium">Entry (IST)</th><th class="py-1 pr-2 font-medium">Side</th>@if ($report['recorded'])<th class="py-1 pr-2 font-medium">Level or zone</th>@endif<th class="py-1 pr-2 font-medium">How it ended</th>@if ($report['recorded'])<th class="py-1 pr-2 text-right font-medium">Best move</th>@endif<th class="py-1 pr-2 text-right font-medium">Minutes</th><th class="py-1 text-right font-medium">Result</th></tr></thead>
+            <table class="w-full min-w-[44rem] text-sm">
+                <thead><tr class="text-left text-xs text-slate-500"><th class="py-1 pr-2 font-medium">Entry (IST)</th><th class="py-1 pr-2 font-medium">Side</th>@if ($report['recorded'])<th class="py-1 pr-2 font-medium">Level or zone</th>@endif<th class="py-1 pr-2 font-medium">How it ended</th>@if ($report['recorded'])<th class="py-1 pr-2 text-right font-medium">Best move</th>@endif<th class="py-1 pr-2 text-right font-medium">Minutes</th>@if ($report['context'] ?? false)<th class="py-1 pr-2 font-medium">Market around it</th>@endif<th class="py-1 text-right font-medium">Result</th></tr></thead>
                 <tbody>
                     @foreach ($report['list'] as $t)
                         <tr class="border-t border-slate-100">
@@ -53,6 +56,7 @@
                             <td class="py-1 pr-2">{{ $t['ended'] }}</td>
                             @if ($report['recorded'])<td class="py-1 pr-2 text-right font-mono tabular-nums">{{ $t['mfe'] === null ? '—' : '+'.number_format($t['mfe'], 1).'R' }}</td>@endif
                             <td class="py-1 pr-2 text-right font-mono tabular-nums">{{ $t['mins'] ?? '—' }}</td>
+                            @if ($report['context'] ?? false)<td class="py-1 pr-2 text-xs text-slate-600">{{ $t['around'] }}</td>@endif
                             <td class="py-1 text-right font-mono tabular-nums {{ $tone($t['r']) }}">{{ $r($t['r']) }}</td>
                         </tr>
                     @endforeach

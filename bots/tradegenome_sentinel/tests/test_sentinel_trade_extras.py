@@ -17,4 +17,4 @@ def test_an_older_runs_trades_get_their_level_and_best_move():
     assert stored and "level" not in stored[0]
     got = trade_extras.extras(rule, "xau", stored, minutes_of=lambda mk, lo, hi: f)
     one = got[str(stored[0]["conf_ms"])]
-    assert one == {"level": "round number 3750", "mfe_r": 0.56}  # sold 3712, stop 3751, lowest 3690 before the 3700 target: 22 of 39 points
+    assert {k: one[k] for k in ("level", "mfe_r")} == {"level": "round number 3750", "mfe_r": 0.56}  # sold 3712, stop 3751, lowest 3690 before the 3700 target: 22 of 39 points
