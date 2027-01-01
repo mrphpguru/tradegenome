@@ -54,3 +54,5 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
   (owner 29 Dec 08:50 IST yes, 31 Dec 07:56 IST "Yah do all"). Tested 29 Dec: 617 MB, 2 min. `storage/bot-sentinel` holds HARD
   LINKS, so restore the whole archive (`tar -xzf files-….tgz -C <dir>`), not single files. Nothing leaves the T40 yet (OptiPlex
   closed); the external HDD copy comes when the owner has the disk.
+
+1 Jan 2027: restarting sentinel@public-lab kills a running search (its children die with the unit). Check `ps -eo args | grep "publiclab search\|luck-world"` first; a stopped search can be set back to queued and the job starts it again.
