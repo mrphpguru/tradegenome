@@ -122,6 +122,22 @@ Everything is in `bots/tradegenome_sentinel/ops/linux/`.
 
 If the T40's daily data push is rejected because origin moved on (new code was pushed), it alerts. A `git pull` on the T40 fixes it, and the next run pushes.
 
+## Power-off runbook: coin battery and RAM test (prepared 1 Jan 2027, waits for the owner's time)
+
+**Checked 1 Jan 2027, about 19:00 IST (read-only):**
+- T40 RAM: 2 × 8 GB DDR4 ECC UDIMM in DIMM1 and DIMM2, DIMM3 and DIMM4 empty. ECC errors 0 / 0 since 6 Dec.
+- OptiPlex 3050 (`homedesk`) RAM, read from Windows: 2 × 8 GB full-size DDR4 UDIMM, **not ECC**: Samsung M378A1K43CB2-CTD (2667) and Micron 8ATF1G64AZ-3G2R1 (3200). Same 16 GB total as the T40, without ECC. Never mix with the ECC sticks.
+- HDD `sda` healthy. SSD `sdb` (MySQL, CT240BX500SSD1): no bad sectors, about 87 % life left, but hot: 52 °C now, SMART worst value points to about 78 °C. 9 SATA cable (CRC) errors in its life. Clean the fan and airflow and reseat its cable while the case is open.
+- Backups of 1 Jan 03:30 IST: database 4.5 GB and files 621 MB, both pass `gzip -t`. Both are on the T40's own HDD only; the newest copy on the OptiPlex `D:` is 28 Nov 2026.
+- Starts by itself after boot: `sentinel.target`, feed watch, queue, scheduler, both sidecars, Fyers ticks, MySQL, Redis, nginx, Tailscale, both Claude services.
+- The 1 Jan 00:10 IST Ubuntu catch-up stopped at `mysql-server-8.0` ("Job for mysql.service canceled"): `mysql-server-core-8.0` is unpacked and not configured, 66 packages wait, including kernel 6.8.0-163. Repair this before any release upgrade.
+- `/var/run/reboot-required` is set, so the Sunday 04:00 IST timer restarts the T40 on 3 Jan unless it was restarted before.
+
+**Order:** repair the Ubuntu packages → normal restart and check → power off → battery, set BIOS, start and check → (RAM test with Dell diagnostics only) → ECC sticks back → start and check. Ubuntu 24.04 on another weekend.
+**RAM test rule:** do not start Ubuntu on untested or non-ECC sticks; MySQL would write through them. Use F12 → Diagnostics.
+**BIOS clock is UTC** (IST minus 5:30), because Ubuntu keeps the hardware clock in UTC.
+**BIOS settings to photograph and restore:** boot mode UEFI with "ubuntu" first, Secure Boot off, SATA mode, AC Recovery = Power On, Warnings and Errors = Continue on Warnings and Errors.
+
 ## Failover: the T40 is down, run live on the OptiPlex
 
 1. Make sure the T40 is really off or stopped: `sudo .../install.sh stop`, or it is offline in Tailscale. Only one live machine is allowed.
