@@ -16,7 +16,10 @@ use Carbon\CarbonImmutable;
  */
 final class TradeReport
 {
-    public const MIN_ROW = 5;  // a split row with fewer trades is shown but never called a reason
+    public const MIN_ROW = 5;
+
+    /** The splits known when the trade starts: only these can name a reason ("loses most"); how it ended is the result itself. */
+    public const BEFORE = ['Entry hour (IST)', 'Side', 'Level or zone', 'Weekday'];  // a split row with fewer trades is shown but never called a reason
 
     /** @return ?array{trades: int, net_r: float, won: ?int, hidden: int, recorded: bool, splits: array<string, list<array>>, list: list<array>, worst: ?array, best: ?array} */
     public static function of(StrategyTestRun $run): ?array
@@ -44,7 +47,7 @@ final class TradeReport
             'Weekday' => self::rows($seen, fn ($t) => $at($t)->format('D')),
         ];
         $rows = [];
-        foreach ($splits as $name => $list) {
+        foreach (array_intersect_key($splits, array_flip(self::BEFORE)) as $name => $list) {  // a reason is known before the trade, not its outcome
             foreach ($list as $r) {
                 if ($r['n'] >= self::MIN_ROW) {
                     $rows[] = ['split' => $name] + $r;
