@@ -10,9 +10,9 @@
                     @if ($note !== '')
                         <p class="text-sm text-slate-600">{{ $note }}</p>
                     @elseif (($preview['setups'] ?? null) === 0)
-                        <p class="text-sm text-slate-600">No setup in {{ $preview['days'] }} days: no day got past <b>Step {{ ($preview['stuck_at'] ?? 0) + 1 }}</b>. Loosen that step and the chart tries again.</p>
+                        <p class="text-sm text-slate-600">No setup in {{ $preview['days'] }} days{{ ! empty($preview['before_exam']) ? ' (before the sealed exam days)' : '' }}: no day got past <b>Step {{ ($preview['stuck_at'] ?? 0) + 1 }}</b>. Loosen that step and the chart tries again.</p>
                     @elseif ($preview !== [])
-                        <p class="text-sm text-slate-600"><b class="text-slate-900">{{ $preview['setups'] }} {{ $preview['setups'] === 1 ? 'setup' : 'setups' }}</b> in {{ $preview['days'] }} days · {{ $preview['wins'] }} won · {{ $preview['net_r'] > 0 ? '+' : '' }}{{ $preview['net_r'] }} R after costs <span class="text-slate-400">(a look, not the test)</span></p>
+                        <p class="text-sm text-slate-600"><b class="text-slate-900">{{ $preview['setups'] }} {{ $preview['setups'] === 1 ? 'setup' : 'setups' }}</b> in {{ $preview['days'] }} days{{ ! empty($preview['before_exam']) ? ' before the sealed exam days' : '' }} · {{ $preview['wins'] }} won · {{ $preview['net_r'] > 0 ? '+' : '' }}{{ $preview['net_r'] }} R after costs <span class="text-slate-400">(a look, not the test)</span></p>
                         <div class="flex flex-wrap gap-1.5" role="group" aria-label="Examples">
                             @foreach ($preview['examples'] as $k => $e)
                                 <button type="button" class="tg-bpick" data-example="{{ $k }}" aria-pressed="{{ $k === 0 ? 'true' : 'false' }}" x-on:click="$dispatch('builder-example', { i: {{ $k }} })">{{ $e['win'] ? 'Win' : 'Loss' }} {{ $e['r'] > 0 ? '+' : '' }}{{ $e['r'] }} R · {{ $e['at'] }}</button>

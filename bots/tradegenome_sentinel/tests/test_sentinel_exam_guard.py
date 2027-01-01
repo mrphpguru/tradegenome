@@ -73,3 +73,20 @@ def test_an_analysis_reads_the_learning_candles_only(tmp_path):
     log = tmp_path / "a.jsonl"
     assert exam_guard.learning_minutes(m, "rd", now_ms=NOW, log=log) == {lo - 60_000: 1}
     assert '"stripped"' in log.read_text() and '"minutes": 2' in log.read_text()
+
+
+def test_the_builder_preview_ends_where_the_sealed_exam_days_begin(monkeypatch):
+    """split-rule-1: the builder's look at a chart rule never shows the out-of-sample days."""
+    from bots.tradegenome_sentinel.publiclab import builder
+    asked = {}
+
+    def mins(mk, lo, hi):
+        asked["hi"] = hi
+        return {}
+    ir = {"market": "xau", "tz": "Europe/London", "setup": [], "entry": {}, "stop": {}, "target": {}}
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    monkeypatch.setattr(ir_eval, "coverage", lambda ir, positions=False: [])
+    monkeypatch.setattr(ir_eval, "market_of", lambda ir: "xau")
+    monkeypatch.setattr(ir_eval, "warm_days", lambda ir: 1)
+    builder.preview(ir, minutes_of=mins)
+    assert asked["hi"] == exam_guard.window()[0]

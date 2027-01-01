@@ -79,7 +79,8 @@ final class TestRunTrades
         $done = array_values(array_filter($seen, fn ($t) => isset($t['r']) || isset($t['net_inr'])));
         $rs = array_map(fn ($t) => (float) ($t['r'] ?? 0), $done);
         $out = ['trades' => count($done), 'net_r' => round(array_sum($rs), 4), 'win_pct' => $done ? round(100 * count(array_filter($rs, fn ($r) => $r > 0)) / count($done), 1) : 0.0,
-            'to_ms' => min((int) ($res['to_ms'] ?? $w['from_ms']), $w['from_ms']), 'exam_hidden' => ['from' => $w['from'], 'to' => $w['to'], 'trades' => $hidden]] + $res;
+            'to_ms' => min((int) ($res['to_ms'] ?? $w['from_ms']), $w['from_ms']), 'exam_hidden' => ['from' => $w['from'], 'to' => $w['to'], 'trades' => $hidden],
+            'sealed' => null] + $res;  // split-rule-1: the bench's own "last 2 months" figure is the exam too
         if (isset($res['money'])) {
             $inr = array_map(fn ($t) => (float) ($t['net_inr'] ?? 0), array_values(array_filter($done, fn ($t) => isset($t['net_inr']))));
             $eq = $peak = $dip = 0.0;

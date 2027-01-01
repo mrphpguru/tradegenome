@@ -63,7 +63,7 @@ class ExamWindowTest extends TestCase
             $list[] = ['entry_ms' => $w['from_ms'] + $k * $day, 'exit_ms' => $w['from_ms'] + $k * $day + 3_600_000, 'side' => 'long', 'exit_kind' => 'target', 'r' => 3.0];
         }
         $run = StrategyTestRun::create(['strategy_version_id' => $v->id, 'market' => 'xau', 'period' => 'all', 'kind' => 'official', 'status' => 'queued']);
-        app(RecordTestRun::class)->finish($run, ['trades' => 9, 'net_r' => 9.0, 'win_pct' => 55.6, 'from_ms' => $list[5]['entry_ms'], 'to_ms' => $w['to_ms'], 'trade_list' => $list]);
+        app(RecordTestRun::class)->finish($run, ['trades' => 9, 'net_r' => 9.0, 'win_pct' => 55.6, 'sealed' => ['trades' => 3, 'net_r' => 9.0], 'from_ms' => $list[5]['entry_ms'], 'to_ms' => $w['to_ms'], 'trade_list' => $list]);
 
         return [$d->fresh(), $v, $run->fresh()];
     }
@@ -81,6 +81,7 @@ class ExamWindowTest extends TestCase
         $this->assertCount(6, TestRunTrades::rows($run));
         $t = TestRunTrades::tested($run);
         $this->assertSame([6, 0.0, 33.3, 3], [$t['trades'], $t['net_r'], $t['win_pct'], $t['exam_hidden']['trades']]);
+        $this->assertNull($t['sealed'] ?? null, "the bench's own last-2-months figure is hidden too");
         $this->assertSame(0.0, (float) RuleDraftList::result($run, $d->ir)['net']);
         $this->assertCount(6, TestRunTrades::byDay($run, $d->ir)['trades']);
         Livewire::actingAs($this->owner)->test(LabRequests::class, ['draftId' => $d->id])->assertSee('Exam days hidden')->assertSee('3 trades on those days are kept back');

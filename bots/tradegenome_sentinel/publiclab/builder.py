@@ -134,9 +134,13 @@ def preview_legs(ir: dict, rows: list[dict], minutes: dict, mk: str, chain=None)
 
 
 def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) -> dict:
-    from bots.tradegenome_sentinel.strategies import bench, ir_eval
-    now_ms = now_ms or int(time.time() * 1000)
+    """The builder's look at a rule: setups and examples of the DAYS before the sealed exam days (split-rule-1, the owner's
+    standing rule of 1 Jan 2027: the out-of-sample days stay unseen while a rule is built). Option-leg rules keep the newest
+    days: their chain prices only exist for recent weeks."""
+    from bots.tradegenome_sentinel.strategies import bench, exam_guard, ir_eval
     opts = (ir.get("position") or {}).get("instrument") == "options"
+    if now_ms is None:
+        now_ms = int(time.time() * 1000) if opts else exam_guard.window()[0]
     bad = ir_eval.coverage(ir, positions=opts)
     if bad:
         return {"ok": False, "why": "This rule uses a piece the chart can't run yet: " + "; ".join(bad)}
@@ -152,7 +156,7 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
     if opts:
         return preview_legs(ir, rows, minutes, mk, chain)
     trades = bench.priced(rows, mk, minutes=minutes, ir=ir)
-    out = {"ok": True, "market": mk, "days": DAYS, "setups": len(trades), "wins": sum(t["status"] == "win" for t in trades),
+    out = {"ok": True, "market": mk, "days": DAYS, "before_exam": not opts, "setups": len(trades), "wins": sum(t["status"] == "win" for t in trades),
            "net_r": round(sum(t["r"] for t in trades), 2), "examples": []}
     if not trades:
         out.update(furthest(ir, minutes, since))
