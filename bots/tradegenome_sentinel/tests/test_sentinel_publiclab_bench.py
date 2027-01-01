@@ -53,7 +53,12 @@ def run_bench(second=None, runs=50):
     return bench.bench(st(), "xau", second, now_ms=START + 120 * DAY, minutes_of=lambda mk, lo, hi: minutes(lo, hi), runs=runs)
 
 
-def test_bench_prices_every_trade_with_its_own_fees_not_the_engines(eng):
+def test_bench_prices_every_trade_with_its_own_fees_not_the_engines(eng, monkeypatch):
+    from bots.tradegenome_sentinel.strategies import costs
+    real = run_bench()["trades"][0]  # cost-1 default (owner 1 Jan 2027): fees + half spread + slippage by order type
+    fills = costs.trade_pts("xau", 100, 102, None, real["exit_kind"], real["entry_ms"], real["exit_ms"], minutes(real["entry_ms"], real["exit_ms"] + 60_000), 0.0)
+    assert float(real["net_pts"]) == pytest.approx(2 - bench.FEE["xau"] * (100 + 102) - fills, abs=1e-4) and fills > 0
+    monkeypatch.setattr(costs, "model", lambda: "simple")
     r = run_bench()
     t = r["trades"][0]
     fee = bench.FEE["xau"] * (100 + 102) + bench.SLIP * 100
@@ -92,11 +97,15 @@ def test_random_control_and_verdicts(eng):
     assert bench.verdict({"trades": 9, "net_r": 5}, {"net_r": -1}, 97, None)[0] == "mixed"
 
 
-def test_random_runs_use_the_same_stop_and_target_in_r():
+def test_random_runs_use_the_same_stop_and_target_in_r(monkeypatch):
+    from bots.tradegenome_sentinel.strategies import costs
     mins = minutes(0, 3 * DAY)
     t = {"risk_pts": "1", "entry": "100", "target": "102", "entry_ms": 0, "exit_ms": 3_600_000}
+    real = bench.random_runs([t], mins, "xau", runs=200)  # cost-1: the random runs pay the rule's real costs too
+    monkeypatch.setattr(costs, "model", lambda: "simple")
     rr = bench.random_runs([t], mins, "xau", runs=200)
     assert len(rr) == 200 and max(rr) <= 2 and min(rr) >= -1.03  # each run: at most the 2R target, at worst the 1R stop + fees (0.02R here)
+    assert sum(real) < sum(rr), "spread and slippage cost the random runs something"
 
 
 def test_bench_writes_once_per_version_and_lists_what_is_due(eng, tmp_path):

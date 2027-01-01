@@ -1,7 +1,7 @@
 {
   "version": 1,
   "about": "cost-1 (owner 1 Jan 2027: \"build the cost-first backtester module … dynamic spreads, exchange fees, and realistic slippage so net returns reflect true execution profit\"). THE cost model of every chart-rule backtest, search and paper record (strategies/costs.py; bench.priced). Fees stay where they live (config/perp_rules.json for CoinDCX, config/option_charges.json for India); this file adds the spread and the slippage. model simple = the older fixed slip (fee + slip_simple x entry, once); real = fees + half the spread on every market fill + movement slippage on stop and market fills, none on a limit target. Option legs already fill at the stored bid / ask (options/position.py) and are not changed here.",
-  "model": "simple",
+  "model": "real",
   "slip_simple": 0.00002,
   "fills": {
     "about": "How each fill pays. entry: close and stop entries are market fills, a limit entry waits at its price. exit: a target is a resting limit (no spread, no slippage), a stop is a stop-market order, every other exit (time, signal, session end) a market order.",

@@ -59,7 +59,7 @@ def screen(readings: list[dict], market: str, minutes: dict, start: int, end: in
     dev = {t: v for t, v in minutes.items() if start <= t < end}
     rows = []
     for r, o in zip(readings, outs):
-        ts = [t for t in bench.priced(tracker.setups(o, start), market) if t["exit_ms"] < end] if not o.get("error") else []
+        ts = [t for t in bench.priced(tracker.setups(o, start), market, minutes=minutes, ir=r["ir"]) if t["exit_ms"] < end] if not o.get("error") else []
         a = bench.agg(ts)
         rr = bench.random_runs(ts, dev, market, runs) if ts else []
         rows.append({"key": r["key"], "label": r["label"], "trades": a["trades"], "net_r": round(a["net_r"], 2) if ts else 0.0,
@@ -76,7 +76,8 @@ def costs(ts: list[dict], market: str) -> dict:
     if not ts:
         return {"buys": 0, "sells": 0, "gross_r": 0.0, "stop_pts": None, "cost_pts": None, "cost_share": None}
     risk = [float(t["risk_pts"]) for t in ts]
-    cost = [bench.cost_pts(market, float(t["entry"]), float(t["exit"]), 1 if t["side"] == "long" else -1) for t in ts]
+    cost = [(1 if t["side"] == "long" else -1) * (float(t["exit"]) - float(t.get("roll_pts") or 0) - float(t["entry"])) - float(t["net_pts"])
+            for t in ts]  # what the bench's cost model took (cost-1: fees, or fees + spread + slippage), rolls included
     gross = sum(t["r"] + c / r for t, c, r in zip(ts, cost, risk) if r)
     return {"buys": sum(t["side"] == "long" for t in ts), "sells": sum(t["side"] == "short" for t in ts), "gross_r": round(gross, 2),
             "stop_pts": round(median(risk), 4), "cost_pts": round(median(cost), 4),

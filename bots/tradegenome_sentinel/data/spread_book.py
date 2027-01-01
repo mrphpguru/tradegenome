@@ -3,7 +3,8 @@ profit"): the top of the public futures order book of every live CoinDCX market,
 market's spread by the hour (strategies/costs.build_profile). Read-only public data, no key, no orders; the same endpoint
 as the news recorder (news/book.py snap).
 
-Job `spread-book` (ops/linux/sentinel_job.py). Files: storage/bot-sentinel/costs/books/<market>_<YYYY-MM>.jsonl, one line a
+Job `spread-book` (ops/linux/sentinel_job.py). Once a day (after REBUILD_AT_IST) it also rebuilds the spread profile every
+backtest reads (costs.build_profile), so the hours learn from the newest books (owner 1 Jan 2027: real costs the default). Files: storage/bot-sentinel/costs/books/<market>_<YYYY-MM>.jsonl, one line a
 minute: {"at_ms", "bid", "ask", "bid_qty", "ask_qty"} (about 90 KB a market a day).
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ from bots.tradegenome_sentinel.data import native
 
 OUT = native.STORAGE / "costs" / "books"
 EVERY_S = 60
+REBUILD_AT_IST = 0.5  # hours after IST midnight: the profile is rebuilt once each IST day after this
 
 
 def top(book: dict) -> dict | None:
@@ -48,13 +50,34 @@ def once(now_ms: int | None = None, snap=None) -> int:
     return n
 
 
+def due(now_s: float, built_s: float | None) -> bool:
+    """Is the spread profile due for its daily rebuild? Once each IST day, after REBUILD_AT_IST."""
+    day = lambda s: int((s + 19_800 - REBUILD_AT_IST * 3600) // 86_400)  # noqa: E731
+    return built_s is None or day(now_s) > day(built_s)
+
+
+def _built_s() -> float | None:
+    from bots.tradegenome_sentinel.strategies import costs
+    try:
+        return costs.PROFILE.stat().st_mtime
+    except OSError:
+        return None
+
+
 def run() -> None:
+    from bots.tradegenome_sentinel.strategies import costs
     while True:
         start = time.time()
         try:
             once()
         except Exception as e:  # noqa: BLE001 - a missed minute is a gap, never fatal
             print(f"spread-book: {type(e).__name__}: {e}"[:200], flush=True)
+        if due(time.time(), _built_s()):
+            try:
+                n = len(costs.build_profile()["markets"])
+                print(f"spread-book: spread profile rebuilt, {n} markets", flush=True)
+            except Exception as e:  # noqa: BLE001 - the old profile stays; tried again next minute
+                print(f"spread-book: profile rebuild failed: {type(e).__name__}: {e}"[:200], flush=True)
         time.sleep(max(1.0, EVERY_S - (time.time() - start)))
 
 

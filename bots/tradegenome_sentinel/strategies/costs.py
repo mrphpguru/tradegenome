@@ -35,6 +35,15 @@ def model() -> str:
     return str(config().get("model", "simple"))
 
 
+def words(market: str) -> str:
+    """How this market's backtest costs are worked out, in one line for the result's data note."""
+    if model() != "real":
+        return f"plus {100 * float(config()['slip_simple']):g} % slippage"
+    sl = config()["slippage"]
+    return (f"plus half the bid-ask spread of the fill's hour on every market or stop fill ({spread_bps(market, 0):g} bps at midnight IST here) "
+            f"and slippage of {100 * float(sl['stop']):g} % (stop) / {100 * float(sl['market']):g} % (market) of the fill minute's range; a target fills as a limit order")
+
+
 @lru_cache(maxsize=1)
 def profile() -> dict:
     """{market: {"hours": {"0".."23": bps}, "median": bps, "n": quotes}} as build_profile wrote it, or {}."""
@@ -57,20 +66,33 @@ def spread_bps(market: str, ms: int) -> float:
     return float(sp["default_bps"].get(market, sp["fallback_bps"]))
 
 
-def _range(minutes: dict | None, ms: int) -> float:
-    if not minutes:
-        return 0.0
-    c = minutes.get(int(ms) - int(ms) % 60_000)
-    return 0.0 if c is None else max(0.0, float(c[1]) - float(c[2]))
+def _range(minutes: dict | None, ms: int, kept: float | None = None) -> float:
+    """The high-low range of the 1-minute candle ms falls in; `kept` (the range stamped on a paper trade when it closed,
+    fill_ranges) when the minutes no longer hold it."""
+    c = minutes.get(int(ms) - int(ms) % 60_000) if minutes else None
+    if c is None:
+        return float(kept or 0.0)
+    return max(0.0, float(c[1]) - float(c[2]))
 
 
-def fill_pts(market: str, kind: str, price: float, ms: int, minutes: dict | None = None) -> float:
+def fill_ranges(minutes: dict | None, entry_ms: int, exit_ms: int) -> list[float]:
+    """[entry minute range, exit minute range]: stamped on a paper trade when it closes, so its cost stays the same once the
+    recorder's window has moved past it."""
+    return [round(_range(minutes, entry_ms), 6), round(_range(minutes, exit_ms), 6)]
+
+
+def entry_kind(ir: dict | None) -> str | None:
+    """A rule's entry order type (close | stop | limit) from its IR."""
+    return (((ir or {}).get("entry") or {}).get("params") or {}).get("type")
+
+
+def fill_pts(market: str, kind: str, price: float, ms: int, minutes: dict | None = None, kept: float | None = None) -> float:
     """One fill beyond its fee: a market or stop fill crosses half the spread and slips by a share of its minute's range; a
     limit fill rests at its price and pays neither."""
     if kind == "limit":
         return 0.0
     half = price * spread_bps(market, ms) / 20_000
-    return half + float(config()["slippage"].get(kind, 0.0)) * _range(minutes, ms)
+    return half + float(config()["slippage"].get(kind, 0.0)) * _range(minutes, ms, kept)
 
 
 def kinds(entry_kind: str | None, exit_kind: str | None) -> tuple[str, str]:
@@ -79,10 +101,12 @@ def kinds(entry_kind: str | None, exit_kind: str | None) -> tuple[str, str]:
 
 
 def trade_pts(market: str, entry: float, exit_: float, entry_kind: str | None, exit_kind: str | None, entry_ms: int, exit_ms: int,
-              minutes: dict | None, fee_pts: float) -> float:
-    """The whole trade's costs in price points: the fees the caller worked out plus both fills."""
+              minutes: dict | None, fee_pts: float, kept: list | None = None) -> float:
+    """The whole trade's costs in price points: the fees the caller worked out plus both fills. kept: the trade's stamped
+    fill_ranges (paper trades), used when `minutes` no longer holds its minutes."""
     a, b = kinds(entry_kind, exit_kind)
-    return fee_pts + fill_pts(market, a, entry, entry_ms, minutes) + fill_pts(market, b, exit_, exit_ms, minutes)
+    ke, kx = (kept or [None, None])[:2] if kept else (None, None)
+    return fee_pts + fill_pts(market, a, entry, entry_ms, minutes, ke) + fill_pts(market, b, exit_, exit_ms, minutes, kx)
 
 
 def build_profile(conn=None, now_ms: int | None = None, out: Path | None = None) -> dict:
@@ -140,6 +164,7 @@ def _minute_books() -> dict:
     """CoinDCX spreads by IST hour from the minute recorder (data/spread_book.py files)."""
     from bots.tradegenome_sentinel.data import spread_book
     got: dict[str, dict[str, list[float]]] = {}
+    since = (time.time() - int(config()["spread"]["lookback_days"]) * 86_400) * 1000
     for f in spread_book.OUT.glob("*.jsonl") if spread_book.OUT.exists() else ():
         mk = f.stem.rsplit("_", 1)[0]
         for line in f.read_text(encoding="utf-8").splitlines():
@@ -148,7 +173,7 @@ def _minute_books() -> dict:
                 bid, ask = float(r["bid"]), float(r["ask"])
             except (ValueError, KeyError, TypeError):
                 continue
-            if ask >= bid > 0:
+            if ask >= bid > 0 and r.get("at_ms", 0) >= since:
                 h = str(int((r["at_ms"] // 1000 + IST_S) % 86_400 // 3600))
                 got.setdefault(mk, {}).setdefault(h, []).append((ask - bid) / ((ask + bid) / 2) * 10_000)
     out = {}

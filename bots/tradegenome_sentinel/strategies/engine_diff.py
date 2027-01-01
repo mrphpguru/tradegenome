@@ -113,7 +113,7 @@ def hours_compare(version_id: int, minutes_of=bench.load_minutes, folder: Path |
         keep = ir_eval.hours_of
         ir_eval.hours_of = lambda _ir: hours
         try:
-            return bench.priced(ir_eval.past_ir(ir, mins, since_ms=start)["setups"], mk)
+            return bench.priced(ir_eval.past_ir(ir, mins, since_ms=start)["setups"], mk, minutes=mins, ir=ir)
         finally:
             ir_eval.hours_of = keep
 

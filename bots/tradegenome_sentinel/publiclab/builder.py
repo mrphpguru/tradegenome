@@ -151,7 +151,7 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
     rows = ir_eval.past_ir(ir, minutes, since_ms=since, positions=opts, expiries=getattr(chain, "expiries", None) if opts else None)["setups"]
     if opts:
         return preview_legs(ir, rows, minutes, mk, chain)
-    trades = bench.priced(rows, mk)
+    trades = bench.priced(rows, mk, minutes=minutes, ir=ir)
     out = {"ok": True, "market": mk, "days": DAYS, "setups": len(trades), "wins": sum(t["status"] == "win" for t in trades),
            "net_r": round(sum(t["r"] for t in trades), 2), "examples": []}
     if not trades:

@@ -1,5 +1,6 @@
-{{-- cost-1 (owner 1 Jan 2027): the same trades with real costs (spread by the hour + slippage by order type), beside the
-     result until real costs are the default (config/costs.json model). $result = a test run's result. --}}
+{{-- cost-1 (owner 1 Jan 2027): the same trades with real costs (spread by the hour + slippage by order type), beside a
+     result priced the older way. Since real costs became the default (owner 1 Jan 2027, config/costs.json model real) a new
+     result is priced so itself and has no real_costs; this line shows only on results made before. $result = a test run's result. --}}
 @props(['result' => []])
 @php
     $real = $result['real_costs'] ?? ($result['test']['real_costs'] ?? null);

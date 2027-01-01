@@ -365,7 +365,7 @@ def test_a_chart_rule_is_priced_from_its_own_trades_in_its_money():
     money = p([{**rule, "money": {"wallet": "inr", "size": {"mode": "fixed", "value": 500}, "leverage": 1}}], t0 - 3_600_000, t0 + 300 * MIN)[0]
     (day, r), = r_only.items()
     assert day == "2026-01-14" and money == {day: pytest.approx(r * 500)}  # 19:30 New York = 06:00 IST the next day
-    t = bench.priced(__import__("bots.tradegenome_sentinel.strategies.ir_eval", fromlist=["x"]).past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"], "xau")
+    t = bench.priced(__import__("bots.tradegenome_sentinel.strategies.ir_eval", fromlist=["x"]).past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"], "xau", minutes=f, ir=rule)
     assert r == pytest.approx(t[0]["r"]) and len(p.of(rule, t0 - 3_600_000)) == 1
 
 

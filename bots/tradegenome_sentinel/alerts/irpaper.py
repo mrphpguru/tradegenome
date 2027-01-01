@@ -32,7 +32,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from bots.tradegenome_sentinel.alerts import legwatch
-from bots.tradegenome_sentinel.strategies import ir_eval, tracker
+from bots.tradegenome_sentinel.strategies import costs, ir_eval, tracker
 
 PAPER = tracker.REPO / "storage" / "bot-sentinel" / "strategy-paper"
 REFRESH_S = 60
@@ -198,10 +198,11 @@ def since_ms(row: dict) -> int:
         return 0
 
 
-def record(vid: int, market: str, since: int, closed: list[dict], folder: Path | None = None, now_open: list[dict] | None = None) -> Path:
-    """The paper record for the panel (SB-3 §4d), with the bench's fees."""
+def record(vid: int, market: str, since: int, closed: list[dict], folder: Path | None = None, now_open: list[dict] | None = None,
+           ir: dict | None = None) -> Path:
+    """The paper record for the panel (SB-3 §4d), with the bench's costs (cost-1: each trade's stamped fill_ranges)."""
     from bots.tradegenome_sentinel.strategies import bench
-    ts = bench.priced(closed, market)
+    ts = bench.priced(closed, market, ir=ir)
     n = len(ts)
     net = round(sum(t["r"] for t in ts), 2) if n else 0.0
     body = {"since": datetime.fromtimestamp(since / 1000, timezone.utc).isoformat(timespec="seconds") if since else None,
@@ -385,11 +386,12 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
                     send("leg", {**x, "news": {"what": what, "at": at, "leg": lg}}, e)
                     done.append(f"{k}|{lk}")
         if ended and opened:
-            st["closed"][str(x["entry_ms"])] = x
+            st["closed"][str(x["entry_ms"])] = {**x, "fill_ranges": costs.fill_ranges(full, int(x["entry_ms"]), int(x["exit_ms"]))} if x.get("exit_ms") else x
     st["sent"] = sorted(sent, key=lambda v: int(v.split("|")[1]))[-500:]
     if done or had or st.get("open") or not (folder or PAPER).joinpath(f"v{vid}__{row['market']}.json").exists():
         closed = sorted(st["closed"].values(), key=lambda t: t["entry_ms"])
-        (record_inr if legs else record)(vid, row["market"], since_ms(row), closed, folder, [open_row(x, legs, newest) for x in rows if str(x["conf_ms"]) in st["open"]])
+        now_open = [open_row(x, legs, newest) for x in rows if str(x["conf_ms"]) in st["open"]]
+        record_inr(vid, row["market"], since_ms(row), closed, folder, now_open) if legs else record(vid, row["market"], since_ms(row), closed, folder, now_open, ir)
     return done
 
 

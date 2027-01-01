@@ -60,3 +60,22 @@ def test_the_minute_recorder_keeps_the_top_of_each_book(tmp_path, monkeypatch):
     live = [m for m in registry.every() if m.venue == "coindcx" and m.live]
     n = spread_book.once(1_798_700_000_000, snap=lambda pair: book)
     assert n == len(live) and all((tmp_path / f"{m.key}_2026-12.jsonl").exists() or (tmp_path / f"{m.key}_2027-01.jsonl").exists() for m in live)
+
+
+def test_a_paper_trade_keeps_its_fill_minutes_and_the_profile_rebuilds_daily():
+    """Real costs the default (owner 1 Jan 2027): a closed paper trade costs the same after the recorder's window moves on
+    (its stamped fill_ranges), and the spread recorder rebuilds the profile once each IST day."""
+    from bots.tradegenome_sentinel.data import spread_book
+    MIN = 60_000
+    t = {"side": "long", "entry_ms": 0, "exit_ms": 5 * MIN, "entry": "100", "stop": "99", "target": "102", "exit": "99",
+         "status": "loss", "exit_kind": "stop"}
+    m = {0: (100.0, 100.4, 99.8, 100.0), 5 * MIN: (99.2, 99.3, 98.7, 98.9)}
+    now = bench.priced([t], "xau", minutes=m, entry_kind="close", model="real")[0]["r"]
+    kept = {**t, "fill_ranges": costs.fill_ranges(m, 0, 5 * MIN)}
+    assert kept["fill_ranges"] == [pytest.approx(0.6), pytest.approx(0.6)]
+    assert bench.priced([kept], "xau", entry_kind="close", model="real")[0]["r"] == pytest.approx(now)
+    assert bench.priced([t], "xau", entry_kind="close", model="real")[0]["r"] > now  # without them the slippage is lost
+    day = 1_798_675_200  # 2027-01-01 00:00 IST-ish anchor in seconds
+    assert spread_book.due(day, None)
+    assert not spread_book.due(day + 3600, day + 3000)
+    assert spread_book.due(day + 86_400 + 3600, day + 3600)

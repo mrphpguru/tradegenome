@@ -221,7 +221,7 @@ class ChartPrices:
                 tell(n / max(1, len(irs)), None, out)
             risk = perp_rules.risk_of(ir.get("money"))[0] if ir.get("money") else 1.0  # as TestRunTrades::byDay: money, else R
             rows = ir_eval.past_ir(ir, self.minutes, since_ms=lo, store=self.store)["setups"]
-            ts = [t for t in bench.priced(rows, self.market) if lo <= t["entry_ms"] and t["exit_ms"] <= hi]
+            ts = [t for t in bench.priced(rows, self.market, minutes=self.minutes, ir=ir) if lo <= t["entry_ms"] and t["exit_ms"] <= hi]
             self.trades[key_of(ir) + f"|{lo}"] = ts
             days: dict[str, float | None] = {}
             for t in ts:
