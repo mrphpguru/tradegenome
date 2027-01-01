@@ -490,6 +490,7 @@ class LabRequests extends Component
             'runNumbers' => $numbers = $runs->filter(fn ($r) => $r->status === TestRunStatus::Done)->mapWithKeys(fn ($r) => [$r->id => RuleDraftList::result($r, $version->ir)])->all(),
             'paperGoal' => LiveGate::get()['min_paper_trades'],
             'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
+            'examHidden' => $own ? (TestRunTrades::masked($own, $own->result ?? [])['exam_hidden'] ?? null) : null,  // split-guard-1
             'set' => $set,
             'setNumbers' => $set && $set['rows'] ? BacktestNumbers::forRule($set['rows'], $set, $draft->ir, $market, $set['inr']) : null,
             'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),

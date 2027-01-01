@@ -37,6 +37,13 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(autouse=True)
+def _exam_log_in_tmp(monkeypatch, tmp_path):
+    """split-guard-1: tests never write the real exam audit log."""
+    from bots.tradegenome_sentinel.strategies import exam_guard
+    monkeypatch.setattr(exam_guard, "LOG", tmp_path.parent / f"{tmp_path.name}-exam-access.jsonl")
+
+
+@pytest.fixture(autouse=True)
 def _no_live_bias(monkeypatch):
     """Doc 106: a setup card reads the chart's live bias over HTTP. Tests never reach a running viewer: the read answers
     "not ready" (the card says "Bias: not known") unless a test supplies its own."""

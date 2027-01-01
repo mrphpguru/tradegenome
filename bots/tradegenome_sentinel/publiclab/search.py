@@ -537,6 +537,8 @@ class Search:
         if not x or not tops:
             return None
         lo, hi = _ms(x["from"]), _ms(x["to"], 1)
+        from bots.tradegenome_sentinel.strategies import exam_guard
+        exam_guard.audit("search", "scored", lo, hi, tries=len(tops))  # split-guard-1: the one-time exam is the search's to read
 
         def tell(share, day, _=None):
             if self.stopped():

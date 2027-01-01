@@ -18,6 +18,7 @@ final class ChangeStrategyStage
 {
     public function __invoke(StrategyVersion $version, string $market, StrategyStage $to, ?User $by = null, ?string $note = null): StrategyStageChange
     {
+        \App\Domain\PublicLab\Support\ExamWindow::forget();  // split-guard-1: paper scores the exam days, so the page sees them from now
         if (! is_array($version->ir) || ! $version->ir_hash) {
             throw new InvalidArgumentException('This version has no rule blocks.');
         }

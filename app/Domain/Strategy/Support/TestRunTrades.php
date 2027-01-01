@@ -2,6 +2,7 @@
 
 namespace App\Domain\Strategy\Support;
 
+use App\Domain\PublicLab\Support\ExamWindow;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
@@ -41,7 +42,7 @@ final class TestRunTrades
      */
     public static function tested(StrategyTestRun $run): array
     {
-        $res = $run->result ?? [];
+        $res = self::masked($run, $run->result ?? []);
         $list = isset($res['money'], $res['from_ms'], $res['to_ms']) ? self::stored($run) : [];
         $day = fn (array $t) => CarbonImmutable::createFromTimestampMs((int) $t['entry_ms'])->timezone('Asia/Kolkata')->startOfDay();
         $priced = array_values(array_filter($list, fn ($t) => isset($t['net_inr'])));
@@ -61,6 +62,41 @@ final class TestRunTrades
     }
 
     /**
+     * The run's totals on the days a page may show (split-guard-1, 1 Jan 2027): while today's exam days are hidden
+     * (ExamWindow::hides) every total a page reads is worked out again from the learning trades alone, and exam_hidden says
+     * which days and how many trades are kept back. Otherwise the result as Sentinel wrote it.
+     */
+    public static function masked(StrategyTestRun $run, array $res): array
+    {
+        if (! ExamWindow::hides($run) || ($all = self::storedAll($run)) === []) {
+            return $res;
+        }
+        $w = ExamWindow::window();
+        $seen = ExamWindow::mask($all);
+        $hidden = count(array_filter($all, fn ($t) => (int) $t['entry_ms'] >= $w['from_ms']));
+        if ($hidden === 0) {
+            return $res;
+        }
+        $done = array_values(array_filter($seen, fn ($t) => isset($t['r']) || isset($t['net_inr'])));
+        $rs = array_map(fn ($t) => (float) ($t['r'] ?? 0), $done);
+        $out = ['trades' => count($done), 'net_r' => round(array_sum($rs), 4), 'win_pct' => $done ? round(100 * count(array_filter($rs, fn ($r) => $r > 0)) / count($done), 1) : 0.0,
+            'to_ms' => min((int) ($res['to_ms'] ?? $w['from_ms']), $w['from_ms']), 'exam_hidden' => ['from' => $w['from'], 'to' => $w['to'], 'trades' => $hidden]] + $res;
+        if (isset($res['money'])) {
+            $inr = array_map(fn ($t) => (float) ($t['net_inr'] ?? 0), array_values(array_filter($done, fn ($t) => isset($t['net_inr']))));
+            $eq = $peak = $dip = 0.0;
+            foreach ($inr as $v) {
+                $eq += $v;
+                $peak = max($peak, $eq);
+                $dip = min($dip, $eq - $peak);
+            }
+            $out['money'] = ['net_inr' => round(array_sum($inr), 2), 'trades' => count($inr), 'wins' => count(array_filter($inr, fn ($v) => $v > 0)),
+                'charges_inr' => round(array_sum(array_map(fn ($t) => (float) ($t['charges_inr'] ?? 0), $done)), 2), 'worst_drawdown_inr' => round($dip, 2)] + $res['money'];
+        }
+
+        return $out;
+    }
+
+    /**
      * Each trade as [day, result, how it ended], for comparing runs day by day (mockup 128); result null = a setup the test
      * could not price. The result is in ₹ for option legs, in the rule's wallet when it has a trade size (each trade risks the
      * same money, nothing compounds), else in R. from / to = the first tested day and the day the data ends (not itself tested).
@@ -72,7 +108,9 @@ final class TestRunTrades
         $money = is_array($ir['money'] ?? null) && PerpRules::errors($ir['money']) === [] ? $ir['money'] : null;
         $tz = (string) ($ir['tz'] ?? 'Asia/Kolkata');
 
-        return Cache::remember('test-run-days:1:'.$run->id.':'.$run->updated_at?->timestamp.':'.md5(json_encode([$money, $tz])), now()->addDays(30), function () use ($run, $money, $tz) {
+        $hide = ExamWindow::hides($run) ? ExamWindow::window()['from'] : '';  // split-guard-1: a masked and a scored read are two entries
+
+        return Cache::remember('test-run-days:1:'.$run->id.':'.$run->updated_at?->timestamp.':'.md5(json_encode([$money, $tz, $hide])), now()->addDays(30), function () use ($run, $money, $tz) {
             $day = fn ($ms) => CarbonImmutable::createFromTimestampMs((int) $ms)->timezone($tz)->toDateString();
             $run = array_key_exists('result', $run->getAttributes()) ? $run : StrategyTestRun::withChanges()->find($run->id);
             $list = self::stored($run);
@@ -88,8 +126,16 @@ final class TestRunTrades
         });
     }
 
-    /** Every setup as stored, oldest first; one an option test could not price has no result. */
+    /** Every setup a page may see, oldest first: today's exam days left out until they are scored (split-guard-1). */
     private static function stored(StrategyTestRun $run): array
+    {
+        $all = self::storedAll($run);
+
+        return $all !== [] && ExamWindow::hides($run) ? ExamWindow::mask($all) : $all;
+    }
+
+    /** Every setup as stored, oldest first; one an option test could not price has no result. */
+    private static function storedAll(StrategyTestRun $run): array
     {
         $list = $run->result['trade_list'] ?? null;
         if (! is_array($list) && $run->status === TestRunStatus::Done) {

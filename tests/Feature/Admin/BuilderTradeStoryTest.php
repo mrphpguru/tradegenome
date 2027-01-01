@@ -97,6 +97,7 @@ class BuilderTradeStoryTest extends TestCase
     /** Owner 30 Dec 2026 ("I am seeing each trade why it fails"): the result first, and the charges when they weighed on it. */
     public function test_the_first_line_says_how_the_trade_ended_and_what_the_charges_did(): void
     {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2028-01-10'));  // split-guard-1: both trades on learning days, whatever today is
         $u = User::factory()->create(['is_super_admin' => true]);
         $v = $this->version($u);
         $run = StrategyTestRun::create(['strategy_version_id' => $v->id, 'market' => 'xau', 'period' => 'all', 'kind' => 'official', 'status' => TestRunStatus::Done, 'requested_by' => $u->id,

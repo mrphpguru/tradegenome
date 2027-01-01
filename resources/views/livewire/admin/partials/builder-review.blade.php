@@ -13,6 +13,7 @@
     $rv = $review ?? [];
     $run = $rv['run'] ?? null;
     $kpi = $rv['kpi'] ?? null;
+    $examHidden = $rv['examHidden'] ?? null;  // split-guard-1
     $onPaper = ($rv['stage'] ?? null) === \App\Domain\Strategy\Enums\StrategyStage::Paper;
     $now = match (true) { $onPaper => 3, (bool) ($rv['done'] ?? false) => 2, $run !== null => 2, default => 1 };
     $ready = $redPoints === [];
@@ -155,6 +156,7 @@
             @if ($numbers)
                 <p class="tg-st-help">The full result is below: money, every number, the bad days and real-or-luck checks.</p>
             @else
+            <x-tg.exam-hidden :hidden="$examHidden" class="mb-2" />
             <dl class="tg-pay-stats">
                 <div><dt>Trades</dt><dd>{{ $kpi['trades'] }}</dd></div>
                 <div><dt>Won</dt><dd>{{ $kpi['won'] === null ? '—' : $kpi['won'].'%' }}</dd></div>

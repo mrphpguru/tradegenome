@@ -47,7 +47,7 @@ class StrategySearchesCommand extends Command
             $s = StrategySearch::find($id) ?? throw new InvalidArgumentException('no such search');
             match ($action) {
                 'start' => $record->start($s),
-                'finish' => $record->finish($s, is_file($arg) ? (json_decode((string) file_get_contents($arg), true) ?? []) : []),
+                'finish' => tap($record->finish($s, is_file($arg) ? (json_decode((string) file_get_contents($arg), true) ?? []) : []), fn () => \App\Domain\PublicLab\Support\ExamWindow::forget()),
                 'fail' => $record->fail($s, $arg ?: 'failed'),
                 default => throw new InvalidArgumentException('action must be plan, due, start, finish, fail or stale'),
             };

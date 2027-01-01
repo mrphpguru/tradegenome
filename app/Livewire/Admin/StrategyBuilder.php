@@ -593,7 +593,7 @@ class StrategyBuilder extends Component
             'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
             'why_none' => $done ? \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $version?->ir ?? $this->ir) : null,
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null,
-            'same' => $done && $version ? $this->sameRule($version, $numbers, $kpi, $res) : null];
+            'same' => $done && $version ? $this->sameRule($version, $numbers, $kpi, $res) : null, 'examHidden' => $res['exam_hidden'] ?? null];
     }
 
     /**
@@ -612,7 +612,7 @@ class StrategyBuilder extends Component
         $crypto = self::isCrypto($this->ir);
         $symbol = $crypto ? (PerpRules::wallet($this->ir['money']['wallet'] ?? null)['symbol'] ?? '') : '₹';
         $numbersOf = function (?\App\Domain\Strategy\Models\StrategyTestRun $run, string $market) use ($crypto, $tz, $symbol) {
-            $res = $run?->result ?? [];
+            $res = $run ? \App\Domain\Strategy\Support\TestRunTrades::masked($run, $run->result ?? []) : [];
             if ($crypto && ! isset($res['money'])) {
                 $n = \App\Domain\Strategy\Support\BacktestNumbers::of(\App\Domain\Strategy\Support\TestRunTrades::rows($run), $res, $this->ir['money'], $market, $tz);
 
