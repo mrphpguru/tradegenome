@@ -200,6 +200,25 @@ def grouped(ts: list[dict], key, name: str) -> list[dict]:
     return [{name: k, **agg(v)} for k, v in sorted(g.items())]
 
 
+def luck_minutes(minutes: dict, seed: int) -> dict:
+    """A price world with no edge in it (search-luck-1, owner 1 Jan 2027: "work like a data scientist"): every minute is a real
+    minute of the same clock time from a random day, chained from the last close, so the hour-by-hour volatility stays and any
+    pattern goes. The same seed gives the same world."""
+    import random
+    keys = sorted(minutes)
+    by: dict[int, list[int]] = {}
+    for t in keys:
+        by.setdefault((t // 60_000) % 1440, []).append(t)
+    rng, out = random.Random(seed), {}
+    px = float(minutes[keys[0]][0]) if keys else 0.0
+    for t in keys:
+        o, h, lo, c = (float(x) for x in minutes[rng.choice(by[(t // 60_000) % 1440])][:4])
+        k = px / o if o else 1.0
+        out[t] = (px, h * k, lo * k, c * k)
+        px = c * k
+    return out
+
+
 def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS, seed: int = 7, progress=None) -> list[float]:
     """Net R of each random run: per trade a random minute and side, the trade's own stop distance, target in R
     (else its holding time) and this bench's fees. Stop first when both are touched in one minute. Plain Python (no

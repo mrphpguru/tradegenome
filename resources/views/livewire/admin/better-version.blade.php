@@ -8,6 +8,8 @@
     use Illuminate\Support\Str;
 
     $btn = 'tg-find-btn';
+    $chartRule = ($draft->ir['position']['instrument'] ?? null) !== 'options';  // search-luck-1 (1 Jan 2027): chart rules only
+    $luckWorlds = (int) (\App\Domain\StrategyCompiler\Blocks\SearchSpace::config()['checks']['luck_worlds'] ?? 0);
     $unitRun = \App\Domain\PublicLab\Support\SearchDesk::test($draft);  // a chart rule counts in its wallet's money or in R (30 Dec 2026)
     $unit = $unitRun ? (\App\Domain\Strategy\Support\TestRunTrades::byDay($unitRun, $draft->ir)['unit'] ?? '₹') : '₹';
     $inr = fn ($v, $sign = true) => $unit === 'R' ? (($sign && $v > 0 ? '+' : '').rtrim(rtrim(number_format((float) $v, 1), '0'), '.').'R') : RuleDraftList::money((float) $v, $unit, $sign);
@@ -35,11 +37,12 @@
     $runs = $phase === 'done' ? $r['held'] ?? null : null;
     $checks = [
         ['Tests tried', 'All combinations'],
-        ['Beat version '.$n, 'More profit and a smaller worst fall'],
+        ['Beat version '.$n, 'More profit, and a smaller worst fall or more profit for each rupee of it'],
         ['Sit in a safe zone', 'Their neighbours earn too, so it is not one lucky number'],
         $held ? ['Earn on most expiries', 'So one lucky month is not enough'] : ['Earn in most months', 'And on both calm days and big-move days'],
         ($phase === 'done' ? $examined || ! $end : ($dates['exam'] ?? null) !== null)
             ? ['Pass the final exam', 'Hidden days that no search has ever seen'] : ['Pass a new exam', 'On 20 new trading days, during paper trading'],
+        ...($chartRule ? [['Beat pure luck', 'The same search on '.$luckWorlds.' price worlds with no edge: the winner must beat the best of each']] : []),
     ];
     $rounds = fn (array $p) => [
         [$p[0], 'One change at a time', 'Everything else stays as in version '.$n.'. This shows which settings matter.'],
@@ -149,7 +152,7 @@
                     @endif
                 </div>
                 <div class="tg-find-acts">
-                    <button type="button" class="{{ $btn }} main" wire:click="start" wire:loading.attr="disabled" @disabled($total === 0 || $same)><span wire:loading wire:target="start">Starting…</span><span wire:loading.remove wire:target="start">{{ $same ? 'Already tried, choose other values' : ($total ? 'Start up to '.$num($total).' tests, about '.$minutes.' '.Str::plural('minute', $minutes) : 'Choose something to try') }}</span></button>
+                    <button type="button" class="{{ $btn }} main" wire:click="start" wire:loading.attr="disabled" @disabled($total === 0 || $same)><span wire:loading wire:target="start">Starting…</span><span wire:loading.remove wire:target="start">{{ $same ? 'Already tried, choose other values' : ($total ? 'Start up to '.$num($total).' tests, about '.$minutes.' '.Str::plural('minute', $minutes).($chartRule && $luckWorlds ? ', more if it finds a winner' : '') : 'Choose something to try') }}</span></button>
                     @if ($same)<p class="tg-find-note" role="status">You ran exactly these {{ $num($same->tests) }} tests on the same days on {{ $same->finished_at->timezone('Asia/Kolkata')->format('j M, H:i') }} IST. The answer would be the same. Tap a tile above to change what it may try.</p>@endif
                     <p class="s">A day that one of the tests has no prices for is left out for all of them, so they are always compared on the same days.</p>
                     @if ($desk['used'] > 0)<p class="s">With these, up to {{ $num($desk['used'] + $total) }} tests will have used the same days. The more tries, the easier luck gets in, so a new version must beat version {{ $n }} clearly.</p>@endif

@@ -128,6 +128,7 @@ final class SearchReport
             'prices' => 'Too many days had no option prices for it.',
             'few' => 'Too few trades to tell skill from luck.',
             'random' => 'Not clearly better than random entries with the same stop and target.',
+            'luck' => 'The same search on prices with no edge in them found a try as good, so it is luck.',
             'near' => 'Its neighbours lose money, so it was luck.',
             'unlooked' => 'Others did better, so its neighbours were not all tested.',
             'months' => 'It did not earn in most months.',

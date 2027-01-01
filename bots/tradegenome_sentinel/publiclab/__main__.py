@@ -126,6 +126,12 @@ def main(argv: list[str]) -> int:
         from bots.tradegenome_sentinel.publiclab import search, testruns
         print(json.dumps(search.child(json.loads(argv[1]), cap=lambda: testruns.cap_memory(search.MAX_MEMORY_MB)), ensure_ascii=False, default=str))
         return 0
+    if argv[:1] == ["luck-world"] and len(argv) > 2:  # search-luck-1: one price world with no edge, in its own process (memory)
+        from pathlib import Path
+        from bots.tradegenome_sentinel.publiclab import search, testruns
+        testruns.cap_memory(search.MAX_MEMORY_MB)
+        print(json.dumps({"best": search.luck_world(json.loads(Path(argv[1]).read_text(encoding="utf-8")), int(argv[2]))}))
+        return 0
     if argv[:1] == ["search-trial"] and len(argv) > 1:  # a plan of `strategy:searches plan`: speed and memory on real prices, nothing recorded
         import resource
         from pathlib import Path

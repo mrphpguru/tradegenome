@@ -504,7 +504,9 @@ class RuleBlocksTest extends TestCase
         $this->assertSame([], app(IrValidator::class)->validate($ir));
         $space = app(\App\Domain\StrategyCompiler\Blocks\SearchSpace::class)->of($ir);
         $ids = array_column($space, 'id');
-        $this->assertSame(['target_r', 'stop_at', 'check_0_bias_side', 'check_0_candle_side', 'entry_tf'], $ids);
+        // 1 Jan 2027 (owner: "work like a data scientist"): the start's own settings and trades a day too; choices carry no neighbours
+        $this->assertSame(['target_r', 'stop_at', 'check_0_bias_side', 'check_0_candle_side', 'start_what', 'start_tf', 'start_window', 'trades_day', 'entry_tf'], $ids);
+        $this->assertSame(['stop_at', 'check_0_bias_side', 'check_0_candle_side', 'start_what', 'start_window', 'entry_tf'], array_column(array_filter($space, fn ($s) => $s['choice'] ?? false), 'id'));
         $this->assertNotContains('check_0_range_size', $ids);  // a block the rule does not use is never tried
         $bias = $space[2];
         $this->assertSame('as in the rule', $bias['values'][$bias['at']]['label']);

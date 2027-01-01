@@ -113,3 +113,4 @@ expiry time come from trading_calendar per date (23:30 / 23:55); "close options 
 31 Dec 2026 00:20 IST: the POI pills keep their full item names (poi:order_block, poi:fvg); a test checks every pill of the Level screen is a valid item.
 1 Jan 2027: POI zones are worked out once per market history (_poi_day), never per day: per-day zones ran a search out of memory.
 1 Jan 2027: never cache a whole day of small candles per test day in the engine (refine_entry did, 800 MB in a search); read only the minutes a step needs.
+1 Jan 2027: Find a better version for chart rules tries the start's own settings and must beat 19 no-edge price worlds (search-luck-1); without that luck test the wide search "found" a winner in 6 of 15 no-edge worlds.

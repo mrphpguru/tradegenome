@@ -38,7 +38,7 @@
   "exam_tries": 3,
   "exam_days": 20,
   "min_trades": 30,
-  "random_runs": 300
+  "random_runs": 300, "luck_worlds": 19
  },
  "exam_reading": {
   "about": "How the exam days are read on a version's page (owner 27 Dec 2026): the average trade keeps this share of its backtest value, the worst fall is at most this many times the backtest's, and the profit stands without its best days.",
@@ -48,5 +48,5 @@
  },
  "sealed_days": 61,
  "seconds_per_test": 1,
- "chart": {"about": "Chart rules (30 Dec 2026, owner: \"Find better version is not ready\" for video rules; R&D plan https://claude.ai/artifact/BHBPDvrNw2UP4WH1ctDSkD): the settings come from the rule's own blocks only (a block the rule does not use is never tried); the start's kind is never swapped. Money = R after the bench's fees x the rule's risk a trade. Extra checks: at least min_trades trades, and clearly above random entries with the same stop, target and hold (random_runs), the bar raised for the number of tests.", "target_r": [1.5, 2, 3, 4], "stops": ["signal_candle", "swing", "atr"], "atr_mult": 1.5, "entry_tfs": ["1m", "3m", "5m", "15m"], "confirms": ["close_with", "turn"], "within_min": 15, "candle_whats": ["turn", "engulfing", "rejection"], "bias": [{"mode": "with", "frames": "usual"}, {"mode": "not_against", "frames": "usual"}, {"mode": "with", "frames": "above"}, {"mode": "not_against", "frames": "above"}], "range_max": [0.8, 1.0, 1.5]}
+ "chart": {"about": "Chart rules (30 Dec 2026, owner: \"Find better version is not ready\" for video rules; R&D plan https://claude.ai/artifact/BHBPDvrNw2UP4WH1ctDSkD): the settings come from the rule's own blocks only (a block the rule does not use is never tried); the start's kind is never swapped; its own settings are (1 Jan 2027: what price does at it, its candles, each level on / off, its session, time in trade, trades a day). Money = R after the bench's fees x the rule's risk a trade. Extra checks: at least min_trades trades, and clearly above random entries with the same stop, target and hold (random_runs), the bar raised for the number of tests.", "target_r": [1.5, 2, 3, 4], "stops": ["signal_candle", "swing", "atr"], "atr_mult": 1.5, "entry_tfs": ["1m", "3m", "5m", "15m"], "confirms": ["close_with", "turn"], "within_min": 15, "candle_whats": ["turn", "engulfing", "rejection"], "bias": [{"mode": "with", "frames": "usual"}, {"mode": "not_against", "frames": "usual"}, {"mode": "with", "frames": "above"}, {"mode": "not_against", "frames": "above"}], "range_max": [0.8, 1.0, 1.5], "start_tfs": ["3m", "5m", "15m"], "windows": ["", "asia", "asia_range", "tokyo_ib", "london", "london_kz", "newyork", "ny_kz"], "hold_minutes": [30, 60, 120, 240], "trades_per_day": [1, 2]}
 }

@@ -96,7 +96,7 @@ final class SearchSpace
         $st = $ir['stop']['params'] ?? [];
         $stopWords = ['signal_candle' => 'the signal candle', 'swing' => 'the last swing', 'atr' => $num($c['atr_mult']).' ATR'];
         if (isset($stopWords[$st['at'] ?? ''])) {
-            $raw[] = ['id' => 'stop_at', 'name' => 'Stop', 'long' => 'Stop at', 'group' => 'settings', 'now' => $stopWords[$st['at']],
+            $raw[] = ['id' => 'stop_at', 'name' => 'Stop', 'long' => 'Stop at', 'group' => 'settings', 'choice' => true, 'now' => $stopWords[$st['at']],
                 'values' => array_map(fn ($a) => ['label' => $stopWords[$a], 'ops' => [['at' => ['stop', 'params'], 'set' => ['at' => $a, 'offset_pts' => 0] + ($a === 'atr' ? ['atr_mult' => (float) ($st['atr_mult'] ?? $c['atr_mult'])] : [])]]], $c['stops'])];
         }
         foreach ($ir['ways'] ?? [] as $w => $box) {
@@ -120,9 +120,10 @@ final class SearchSpace
                         $vals[] = ['label' => 'at most '.$num($x).' ATR', 'ops' => [$with(['max_atr' => (float) $x])]];
                     }
                 }
-                $raw[] = ['id' => 'check_'.$w.'_'.$b['block'], 'name' => $name, 'long' => $name.' (check)', 'group' => 'settings', 'now' => 'as in the rule', 'values' => $vals];
+                $raw[] = ['id' => 'check_'.$w.'_'.$b['block'], 'name' => $name, 'long' => $name.' (check)', 'group' => 'settings', 'choice' => true, 'now' => 'as in the rule', 'values' => $vals];
             }
         }
+        array_push($raw, ...$this->chartStart($ir, $c), ...$this->chartExits($ir, $c));
         $sig = ['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60, '4h' => 240, '1d' => 1440][$ir['tf'] ?? ''] ?? 0;
         $smaller = array_values(array_filter($c['entry_tfs'], fn ($t) => (['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15][$t] ?? 0) < $sig));
         if ($smaller !== [] && ($ir['entry']['block'] ?? null) === 'order') {
@@ -136,7 +137,7 @@ final class SearchSpace
                         'ops' => [['at' => ['entry', 'params'], 'set' => $plain + ['wait_tf' => $t, 'confirm' => $cf, 'within_min' => (int) $c['within_min']]]]];
                 }
             }
-            $raw[] = ['id' => 'entry_tf', 'name' => 'Entry', 'long' => 'Entry on a smaller timeframe', 'group' => 'settings', 'now' => $nowE, 'values' => $vals];
+            $raw[] = ['id' => 'entry_tf', 'name' => 'Entry', 'long' => 'Entry on a smaller timeframe', 'group' => 'settings', 'choice' => true, 'now' => $nowE, 'values' => $vals];
         }
         $out = [];
         foreach ($raw as $s) {
@@ -147,6 +148,71 @@ final class SearchSpace
                 $out[count($out) - 1]['values'] = $values;
             }
         }
+
+        return $out;
+    }
+
+    /**
+     * The start's own settings (owner 1 Jan 2027: "Every strategy can not pass … work like a data scientist": a search that only
+     * moved target, stop and entry tried 59 versions of the same losing idea): what price does at the level / zone / line,
+     * the start's candle size, each ticked level on or off, and the session it trades in. The start's kind is never swapped.
+     */
+    private function chartStart(array $ir, array $c): array
+    {
+        $out = [];
+        $s0 = $ir['setup'][0] ?? null;
+        if ($s0 === null || count($ir['setup']) !== 1) {
+            return $out;
+        }
+        $p = $s0['params'] ?? [];
+        $def = app(Vocabulary::class)->block($s0['block'])['params'] ?? [];
+        if (isset($p['what'], $def['what']['values']) && count($def['what']['values']) > 1) {
+            $label = fn ($v) => (string) ($def['what']['labels'][$v] ?? $v);
+            $out[] = ['id' => 'start_what', 'name' => 'At the level', 'long' => 'What price does at it', 'group' => 'settings', 'choice' => true, 'now' => $label($p['what']),
+                'values' => array_map(fn ($v) => ['label' => $label($v), 'ops' => [['at' => ['setup', 0, 'params', 'what'], 'set' => $v]]], $def['what']['values'])];
+        }
+        if (isset($p['tf']) && $p['tf'] === ($ir['tf'] ?? null)) {
+            $tfs = array_values(array_unique([...$c['start_tfs'], $p['tf']]));
+            $out[] = ['id' => 'start_tf', 'name' => 'Candles', 'long' => "The start's candle size", 'group' => 'settings', 'now' => strtoupper($p['tf']),
+                'values' => array_map(fn ($t) => ['label' => strtoupper($t), 'ops' => [['at' => ['setup', 0, 'params', 'tf'], 'set' => $t], ['at' => ['tf'], 'set' => $t]]], $tfs)];
+        }
+        $items = array_values((array) ($p['items'] ?? []));
+        if ($s0['block'] === 'level' && count($items) > 1) {
+            foreach ($items as $it) {
+                $name = ucfirst(MarkCatalog::levelWords((string) $it));
+                $out[] = ['id' => 'start_item_'.preg_replace('/[^a-z0-9]+/', '_', strtolower((string) $it)), 'name' => $name, 'long' => $name.' (level)', 'group' => 'settings', 'now' => 'on',
+                    'values' => [['label' => 'on', 'ops' => []], ['label' => 'off', 'ops' => [['at' => ['setup', 0, 'params', 'items'], 'set' => array_values(array_diff($items, [$it]))]]]]];
+            }
+        }
+        $win = $s0['window'] ?? null;
+        if (in_array($s0['block'], ['level', 'zone', 'trend_line', 'structure', 'candle_shape'], true) && (isset($win['session']) || $win === ['from' => '00:00', 'to' => '23:59'])) {
+            $now = $win['session'] ?? '';
+            $name = fn ($id) => $id === '' ? 'the whole day' : (string) (SessionCatalog::namedWindow($id)['name'] ?? $id);
+            $ids = array_values(array_unique([$now, ...array_filter($c['windows'], fn ($id) => $id === '' || SessionCatalog::namedWindow($id) !== null)]));
+            $out[] = ['id' => 'start_window', 'name' => 'Only during', 'long' => 'The session it trades in', 'group' => 'settings', 'choice' => true, 'now' => $name($now),
+                'values' => array_map(fn ($id) => ['label' => $name($id), 'ops' => [['at' => ['setup', 0, 'window'], 'set' => $id === '' ? ['from' => '00:00', 'to' => '23:59'] : ['session' => $id]]]], $ids)];
+        }
+
+        return $out;
+    }
+
+    /** How long a trade may stay (time in trade) and how many a day: the rule's own, and neighbours. */
+    private function chartExits(array $ir, array $c): array
+    {
+        $out = [];
+        foreach ($ir['exit'] ?? [] as $i => $e) {
+            if (($e['block'] ?? null) === 'time_in_trade') {
+                $now = (int) ($e['params']['minutes'] ?? 0);
+                $mins = array_values(array_unique([...$c['hold_minutes'], $now]));
+                sort($mins);
+                $vals = array_map(fn ($m) => ['label' => $m.' minutes', 'ops' => [['at' => ['exit', $i, 'params', 'minutes'], 'set' => $m]]], $mins);
+                $vals[] = ['label' => 'no time limit', 'ops' => [['at' => ['exit'], 'set' => array_values(array_filter($ir['exit'], fn ($x, $k) => $k !== $i, ARRAY_FILTER_USE_BOTH))]]];
+                $out[] = ['id' => 'hold_min', 'name' => 'Time in trade', 'long' => 'Close after this long in the trade', 'group' => 'settings', 'now' => $now.' minutes', 'values' => $vals];
+            }
+        }
+        $n = (int) ($ir['max_trades_per_day'] ?? 1);
+        $out[] = ['id' => 'trades_day', 'name' => 'Trades a day', 'long' => 'At most this many trades a day', 'group' => 'settings', 'now' => (string) $n,
+            'values' => array_map(fn ($k) => ['label' => (string) $k, 'ops' => [['at' => ['max_trades_per_day'], 'set' => $k]]], array_values(array_unique([...$c['trades_per_day'], $n])))];
 
         return $out;
     }

@@ -390,3 +390,42 @@ def test_a_chart_winner_needs_enough_trades_and_must_beat_random_entries():
     assert s.need_z() == pytest.approx(__import__("statistics").NormalDist().inv_cdf(1 - 0.05 / 20)) and s.why_out(0) == (3, "random")
     s.luck = lambda ts: 9.0
     assert s.why_out(0) != (3, "random")
+
+
+def test_more_profit_per_rupee_of_fall_beats_and_a_choice_has_no_neighbours():
+    """Owner 1 Jan 2027 ("every strategy can not pass … work like a data scientist"): a version that earns far more with a
+    slightly bigger worst fall is better (profit per rupee of fall); and a choice (break or bounce, a session) is not a dial, so
+    the other choices losing is not the luck check's "neighbours lose"."""
+    s = search.Search(plan([setting("a", 4, 0, name="a"), {**setting("k", 4, 0), "choice": True}]), pricer(lambda v, i, h: 100.0), MOVES)
+    s.net0, s.fall0, s.out = -9_811.0, 29_475.0, set()
+    s.tests = [{"net": 120_000.0, "fall": 37_000.0, "c": {"k": 2}}, {"net": 5_000.0, "fall": 40_000.0, "c": {"k": 1}}, {"net": -100.0, "fall": 50_000.0, "c": {"k": 3}}]
+    assert s.beats(0) and s.beats(1) and not s.beats(2)
+    s.net0, s.fall0 = 50_000.0, 10_000.0  # a profitable base: a bigger fall must pay for itself
+    assert not s.beats(1) and s.beats(0) is (120_000 / 37_000 > 5.0)
+    assert s.dial("a") and not s.dial("k")
+    assert s.beside(0) == [] and s.beside(0) == [c for c in s.beside(0) if "a" in c]
+
+
+def test_a_winner_must_beat_the_best_try_of_every_world_with_no_edge():
+    """search-luck-1 (owner 1 Jan 2027, "work like a data scientist"): the same search on price worlds with no edge, each in its
+    own process; the winner must have earned more than the best try of each, else it is luck. A world as good ends it early."""
+    seen = []
+
+    def world(nets):
+        it = iter(nets)
+        return lambda plan, seed: seen.append(seed) or next(it)
+    res = {"winner": 0, "tests": [{"n": 100.0, "w": ""}]}
+    got = search.luck_check(res, {"checks": {"luck_worlds": 4}}, {}, "xau", {}, 0, 1, world=world([50.0, 80.0, 120.0, 60.0]))
+    assert got["winner"] is None and got["tests"][0]["w"] == "luck" and got["luck"] == {"best": 100, "worlds": [50, 80, 120], "of": 4}
+    assert seen == [1000, 1001, 1002]
+    ok = search.luck_check(res, {"checks": {"luck_worlds": 2}}, {}, "xau", {}, 0, 1, world=world([50.0, 80.0]))
+    assert ok["winner"] == 0 and ok["luck"]["worlds"] == [50, 80]
+    assert search.luck_check({"winner": None, "tests": []}, {"checks": {"luck_worlds": 4}}, {}, "xau", {}, 0, 1, world=world([])) == {"winner": None, "tests": []}
+
+
+def test_a_luck_world_keeps_each_minutes_clock_and_is_the_same_for_a_seed():
+    from bots.tradegenome_sentinel.strategies import bench
+    m = {t * 60_000: (100.0 + t, 101.0 + t, 99.0 + t, 100.5 + t) for t in range(3000)}
+    a, b = bench.luck_minutes(m, 3), bench.luck_minutes(m, 3)
+    assert a == b and a != bench.luck_minutes(m, 4) and sorted(a) == sorted(m)
+    assert all(a[t][0] == a[t - 60_000][3] for t in list(a)[1:50])  # chained from the last close

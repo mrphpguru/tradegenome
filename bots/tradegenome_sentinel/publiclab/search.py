@@ -36,8 +36,8 @@ from bots.tradegenome_sentinel.publiclab import publish
 
 FOLDER = publish.REPO / "storage" / "bot-sentinel" / "strategy-searches"
 MAX_MEMORY_MB = 1500
-MAX_MINUTES = 120
-STALE_MINUTES = 150
+MAX_MINUTES = 240  # a winner's luck test: up to 19 worlds of about 6 minutes each
+STALE_MINUTES = 270
 
 
 class Stopped(Exception):
@@ -363,7 +363,19 @@ class Search:
     def beats(self, i: int) -> bool:
         t = self.tests[i]
         edge = self.p["checks"]["clearly_better"] * max(abs(self.net0), self.fall0) if self.p.get("further") else 0.0
-        return i not in self.out and t["net"] > self.net0 + edge and (t["fall"] < self.fall0 or t["fall"] == self.fall0 == 0)
+        if i in self.out or t["net"] <= self.net0 + edge:
+            return False
+        if t["fall"] < self.fall0 or t["fall"] == self.fall0 == 0:
+            return True
+        # owner 1 Jan 2027 ("every strategy can not pass … work like a data scientist"): a bigger worst fall may still be the
+        # better bet when it buys more profit per rupee of fall (return over worst fall); a losing base's ratio is below any profit
+        ratio = lambda n, f: n / f if f > 0 else (float("inf") if n > 0 else 0.0)  # noqa: E731
+        return t["net"] > 0 and ratio(t["net"], t["fall"]) > max(ratio(self.net0, self.fall0), 0.0)
+
+    def dial(self, k: str) -> bool:
+        """A setting with steps (a target in R, minutes): its neighbours tell skill from luck. A choice (break or bounce, a
+        session, a kind of stop) has no neighbours (owner 1 Jan 2027: the luck check took the other choices for neighbours)."""
+        return len(self.sets[k]["values"]) > 2 and not self.sets[k].get("choice")
 
     def may(self, k: str) -> list[int]:
         """The values of a setting this search may use, in their order: the chosen ones and the rule's own."""
@@ -373,7 +385,7 @@ class Search:
         """One step to each side, for every changed setting that has steps; a switch has none."""
         c, out = self.tests[i]["c"], []
         for k, v in c.items():
-            if len(self.sets[k]["values"]) > 2:
+            if self.dial(k):
                 vs = self.may(k)
                 n = vs.index(v)
                 out += [{**c, k: vs[w]} for w in (n - 1, n + 1) if 0 <= w < len(vs)]
@@ -408,7 +420,7 @@ class Search:
         if t["net"] <= 0 or any(j is not None and j >= 0 and j not in self.out and self.tests[j]["net"] <= 0 for _, j in got) \
                 or any(j == -1 and self.net0 <= 0 for _, j in got):
             return 2, "near"
-        steps = [k for k in t["c"] if len(self.sets[k]["values"]) > 2]
+        steps = [k for k in t["c"] if self.dial(k)]
         if any(not any(j is not None and j not in self.out and c.get(k) != t["c"][k] for c, j in got) for k in steps):
             return 2, "unlooked"
         months = [n for _, n, d in by_month(t["days"], self.days, self.begins) if d >= self.p["checks"]["month_days"]]
@@ -638,6 +650,61 @@ def _ms(day: str, add: int = 0) -> int:
     return int((datetime.fromisoformat(day).replace(tzinfo=history.IST) + timedelta(days=add)).timestamp() * 1000)
 
 
+def luck_world(plan: dict, seed: int, minutes_of=None) -> float:
+    """The best try of this search on one price world with no edge (bench.luck_minutes, seed), no exam: run in its own
+    process by luck_check, so each world's caches go with it."""
+    from bots.tradegenome_sentinel.options import position
+    from bots.tradegenome_sentinel.strategies import bench, ir_eval
+    ir = {**plan["ir"], "market": plan["market"]}
+    mk = ir_eval.market_of(ir)
+    lo, end = _ms(plan["learn"]["from"]), _ms(plan["learn"]["to"], 1)
+    fm = bench.luck_minutes((minutes_of or bench.load_minutes)(mk, lo - max(6, ir_eval.warm_days(ir)) * bench.DAY_MS, end), seed)
+    got = Search({**plan, "ir": ir, "exam": None}, ChartPrices(mk, fm), position.day_moves(fm, lo, end)).go()
+    return float(max((t["n"] for t in got["tests"]), default=0.0))
+
+
+def _world_in_child(plan: dict, seed: int) -> float:
+    import subprocess
+    import sys
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, dir=FOLDER if FOLDER.exists() else None) as fh:
+        json.dump(plan, fh)
+    try:
+        p = subprocess.run([sys.executable, "-m", "bots.tradegenome_sentinel.publiclab", "luck-world", fh.name, str(seed)], cwd=str(publish.REPO),
+                           capture_output=True, text=True, check=False, timeout=MAX_MINUTES * 60)
+        if p.returncode != 0:
+            raise MemoryError if "MemoryError" in p.stderr else RuntimeError(f"a luck world stopped: {p.stderr.strip()[-200:]}")
+        return float(json.loads(p.stdout.strip().splitlines()[-1])["best"])
+    finally:
+        Path(fh.name).unlink(missing_ok=True)
+
+
+def luck_check(res: dict, plan: dict, ir: dict, mk: str, mins: dict, lo: int, end: int, stopped=None, worlds: int | None = None, world=None) -> dict:
+    """search-luck-1 (owner 1 Jan 2027: "Every strategy can not pass … work like a data scientist"): a search of some 300 tries
+    always finds something that looks good. The same search runs again on `worlds` price worlds with no edge (bench.luck_minutes);
+    its winner must have earned more on the learning days than the best try of every one of them, else it is luck (p below
+    1 / (worlds + 1)). Only when the search found a winner; the worlds have no exam."""
+    from bots.tradegenome_sentinel.options import position
+    from bots.tradegenome_sentinel.strategies import bench
+    n = int(plan["checks"].get("luck_worlds", 0) if worlds is None else worlds)
+    if res.get("winner") is None or n <= 0:
+        return res
+    best = res["tests"][res["winner"]]["n"]
+    world = world or _world_in_child
+    luck = []
+    for k in range(n):
+        if stopped and stopped():
+            raise Stopped()
+        luck.append(round(world({**plan, "ir": ir}, 1000 + k)))
+        if best <= luck[-1]:
+            break  # one luck world did as well: the answer is known
+    res = {**res, "luck": {"best": round(best), "worlds": luck, "of": n}}
+    if best <= max(luck):
+        res["tests"] = [{**t, "w": "luck"} if i == res["winner"] else t for i, t in enumerate(res["tests"])]
+        res["winner"] = None
+    return res
+
+
 # ---- the job's side: its own process, the files the page reads, the note at the end
 
 def stop_file(search_id: int, folder: Path | None = None) -> Path:
@@ -653,7 +720,9 @@ def result_of(plan: dict, minutes_of=None, chain=None, progress=None, stopped=No
     mins = (minutes_of or bench.load_minutes)(mk, lo - max(6, ir_eval.warm_days(ir)) * bench.DAY_MS, end)
     if (ir.get("position") or {}).get("instrument") != "options":  # a chart rule: no option chain (30 Dec 2026)
         s = Search({**plan, "ir": ir}, ChartPrices(mk, mins), position.day_moves(mins, lo, end), tell=progress.put if progress else None, stopped=stopped)
-        return {**s.go(), "engine": ir_eval.ENGINE_VERSION, "chart": True}
+        res = {**s.go(), "engine": ir_eval.ENGINE_VERSION, "chart": True}
+        del s  # its caches go before the luck worlds are made (memory cap)
+        return luck_check(res, plan, ir, mk, mins, lo, end, stopped)
     held = ir_eval.long_trade(ir)
     ch = chain or position.chain_for(ir, kind=held_days() if held else history.SharedDays)
     was = history.KEEP_DAYS

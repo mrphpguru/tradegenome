@@ -1309,12 +1309,17 @@ def _level_day(D: Day, s: dict, tf: int) -> tuple[list, list, dict]:
     level events (marks/structure.level_events) on the library's candles and ATR."""
     from bots.tradegenome_sentinel.marks import indicators, structure
     p = s.get("params") or {}
-    k = ("level", tf, json.dumps([p, s.get("window")], sort_keys=True), D.hours)
+    # what the start waits for (break, bounce ...) only filters these events (b_level): the versions a search tries share them,
+    # and every level start of the day shares its candles (1 Jan 2027: a copy per version took gigabytes in a search)
+    k = ("level", tf, json.dumps([{x: v for x, v in p.items() if x != "what"}, s.get("window")], sort_keys=True), D.hours)
     if k in D.cache:
         return D.cache[k]
     st = indicators.settings("level_events")
     day0 = D.day_start()
-    rows = atr_rows(D.f, day0 - (12 * DAY_MS if tf >= 240 else 0), D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
+    kr = ("level rows", tf, D.hours)
+    if kr not in D.cache:
+        D.cache[kr] = atr_rows(D.f, day0 - (12 * DAY_MS if tf >= 240 else 0), D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
+    rows = D.cache[kr]
     starts, found = [t for t, _, _ in rows], _found_levels(D, s, rows, tf)
     events: dict[int, list] = {}
     for e in structure.level_events([(t, *c) for t, c, _ in rows], found, confirm={"first": 1, "second": 2}.get(p.get("confirm"), st["confirm"]),
