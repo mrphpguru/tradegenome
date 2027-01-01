@@ -23,7 +23,22 @@
         </div>
         <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div class="min-w-0">
-                <h1 class="break-words text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{{ $draft->ir['name'] ?? 'Untitled' }}</h1>
+                @php $title = $draft->version?->strategy?->name ?: ($draft->ir['name'] ?? 'Untitled'); @endphp
+                <div x-data="{ edit: false, name: @js($title) }" class="min-w-0">
+                    <div x-show="! edit" class="flex items-start gap-2">
+                        <h1 class="break-words text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{{ $title }}</h1>
+                        @unless ($draft->archived_at)
+                            <button type="button" x-on:click="edit = true; $nextTick(() => $refs.nm.select())" class="mt-0.5 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Rename this strategy" title="Rename">✎</button>
+                        @endunless
+                    </div>
+                    <form x-show="edit" x-cloak x-on:submit.prevent="$wire.rename({{ $draft->id }}, name); edit = false" class="flex flex-wrap items-center gap-2">
+                        <label for="rn-{{ $draft->id }}" class="sr-only">Strategy name</label>
+                        <input id="rn-{{ $draft->id }}" x-ref="nm" x-model="name" maxlength="80" x-on:keydown.escape="edit = false" class="min-h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base font-semibold text-slate-900 sm:w-96">
+                        <button type="submit" class="min-h-10 rounded-xl bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">Save name</button>
+                        <button type="button" x-on:click="edit = false" class="min-h-10 rounded-xl px-3 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+                    </form>
+                    @error('rename')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                </div>
                 <p class="mt-0.5 text-sm text-slate-500">{{ $marketName }}@if ($draft->ir['tf'] ?? null) · {{ strtoupper($draft->ir['tf']) }}@endif @if ($family) · {{ count($family['versions']) }} versions{{ $family['compare'] ? ', compared on the same '.$family['compare']['days'].' '.\Illuminate\Support\Str::plural('day', $family['compare']['days']) : '' }}@else · #{{ $draft->id }}{{ $draft->request_id ? ' · request #'.$draft->request_id : '' }} · {{ $draft->created_at->timezone('Asia/Kolkata')->format('j M') }}@endif @if ($draft->archived_at) · <span class="font-medium text-slate-900">Archived</span>@elseif ($draft->status->value !== 'approved') · <span class="font-medium {{ $open ? 'text-amber-700' : 'text-slate-900' }}">{{ $draft->status->label() }}</span>@endif</p>
             </div>
             @unless ($family)@include('livewire.admin.partials.rule-draft-actions')@endunless

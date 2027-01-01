@@ -196,6 +196,25 @@ class LabRuleDraftsTest extends TestCase
         $this->artisan('lab:draft-decide', ['id' => $d->id, 'decision' => 'approve'])->assertFailed();
     }
 
+    public function test_the_owner_renames_a_strategy_with_the_pencil(): void
+    {
+        // owner 1 Jan 2027: "why not give pencil button to save name"
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile()]])->assertSuccessful();
+        $d = LabRuleDraft::first();
+        Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])->call('decide', 'approve')->assertHasNoErrors();
+        $d->refresh();
+        $hash = $d->version->ir_hash;
+        Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])->assertSee('Rename this strategy', false)
+            ->call('rename', $d->id, '  Tokyo Open POI   Reaction ')->assertHasNoErrors()->assertSee('Renamed to Tokyo Open POI Reaction.')
+            ->assertSee('Tokyo Open POI Reaction')
+            ->call('rename', $d->id, 'x')->assertHasErrors('rename');
+        $d->refresh();
+        $this->assertSame('Tokyo Open POI Reaction', $d->ir['name']);
+        $this->assertSame('Tokyo Open POI Reaction', $d->version->strategy->name);
+        $this->assertSame($hash, $d->version->fresh()->ir_hash, 'a saved version is never changed');
+    }
+
     public function test_the_owner_reviews_picks_and_approves_on_the_test_requests_page(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

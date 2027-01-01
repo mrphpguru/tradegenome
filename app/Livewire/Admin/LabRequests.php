@@ -185,6 +185,34 @@ class LabRequests extends Component
         }
     }
 
+    /**
+     * A new name for the strategy (owner 1 Jan 2027: "why not give pencil button to save name"): the strategy's own name and
+     * every draft of it, so the list and the next version carry it. A saved version's rule is never changed (SB-3), so a
+     * version on paper keeps the name it was saved with until the next one.
+     */
+    public function rename(int $id, string $name): void
+    {
+        $name = trim(preg_replace('/\s+/', ' ', $name) ?? '');
+        if (mb_strlen($name) < 3 || mb_strlen($name) > 80) {
+            $this->addError('rename', 'A name needs 3 to 80 characters.');
+
+            return;
+        }
+        $draft = $this->retiring($id);
+        if (! $draft) {
+            return;
+        }
+        $strategy = $draft->version?->strategy;
+        $drafts = $strategy ? LabRuleDraft::whereHas('version', fn ($q) => $q->where('strategy_id', $strategy->id))->get()->push($draft)->unique('id') : collect([$draft]);
+        foreach ($drafts as $d) {
+            if (is_array($d->ir)) {
+                $d->forceFill(['ir' => ['name' => $name] + $d->ir])->save();
+            }
+        }
+        $strategy?->forceFill(['name' => $name])->save();
+        $this->done = 'Renamed to '.$name.'.';
+    }
+
     public function askDelete(int $id): void
     {
         $this->asking = $this->retiring($id) ? [$id, 'delete'] : null;
