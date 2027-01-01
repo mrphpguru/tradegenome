@@ -205,7 +205,13 @@ def priced(rows: list[dict], market: str, minutes: dict | None = None, entry_kin
             each = cost_pts(market, e, xp, sg)
         net = sg * (xp - float(x.get("roll_pts") or 0) - e) - (1 + int(x.get("rolls") or 0)) * each  # moved to the next future: sold and bought once more
         tgt = x.get("target")
-        out.append({"side": "long" if sg == 1 else "short", "entry_ms": int(x["entry_ms"]), "exit_ms": int(x["exit_ms"]),
+        more = {"level": x["level"]} if x.get("level") else {}
+        if minutes:  # the trade report (phase 1): how far it went your way before it ended, in R
+            best = max((sg * ((float(c[1]) if sg == 1 else float(c[2])) - e) for m in range(int(x["entry_ms"]) - int(x["entry_ms"]) % 60_000, int(x["exit_ms"]), 60_000)
+                        if (c := minutes.get(m)) is not None), default=None)
+            if best is not None:
+                more["mfe_r"] = round(max(0.0, best) / risk, 2)
+        out.append({**more, "side": "long" if sg == 1 else "short", "entry_ms": int(x["entry_ms"]), "exit_ms": int(x["exit_ms"]),
                     "status": "win" if net > 0 else "loss", "net_pts": f"{net:.4f}", "risk_pts": f"{risk:.4f}",
                     "entry": str(x["entry"]), "stop": str(x["stop"]), "target": None if tgt in (None, "") else str(tgt),
                     "exit": str(x["exit"]), "exit_kind": x.get("exit_kind"), "conf_ms": x.get("conf_ms"),
@@ -437,7 +443,7 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
             "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi, "real_costs": real,
             "short_history": out.get("short_ema") or [], "funnel": out.get("funnel"),
             "trade_list": [{k: t.get(k) for k in ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind",
-                                              "status", "r", "ses", "net_pts")} for t in ts]}
+                                              "status", "r", "ses", "net_pts", "level", "mfe_r")} for t in ts]}
 
 
 def baseline(st: dict, market: str, res: dict) -> dict:

@@ -101,6 +101,10 @@
         </section>
     @endif
 
+    @if ($numbers && $shownStage === 'backtest' && ($report = $tradeReport ?? null))
+        @include('livewire.admin.partials.trade-report')
+    @endif
+
     @if ($exam)
         @include('livewire.admin.partials.exam-days')
     @endif

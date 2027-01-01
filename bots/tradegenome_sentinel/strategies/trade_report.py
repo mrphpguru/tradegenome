@@ -3,7 +3,8 @@
 through exam_guard.learning_only first, so a report never sees an exam day unless the scoring pipeline asks (allow).
 
     report(trades, tz="Asia/Kolkata", who="report", allow=None) -> {"trades", "net_r", "hidden", "splits": {name: [rows]}}
-    trades: priced trades (bench.priced: entry_ms, exit_ms, side, exit_kind, r); each split row {key, n, r, won}.
+    trades: priced trades (bench.priced: entry_ms, exit_ms, side, exit_kind, r, level, mfe_r); each split row {key, n, r, won}.
+Laravel's App\Domain\Strategy\Support\TradeReport shows the same report on the rule page.
 """
 from __future__ import annotations
 
@@ -30,4 +31,6 @@ def report(trades: list[dict], tz: str = "Asia/Kolkata", who: str = "report", al
             "splits": {"hour": _rows(seen, lambda t: f"{when(t):%H}:xx"), "side": _rows(seen, lambda t: t.get("side")),
                        "exit": _rows(seen, lambda t: t.get("exit_kind") or "?"), "weekday": _rows(seen, lambda t: f"{when(t):%a}"),
                        "time_in_trade": _rows(seen, lambda t: "under 10 min" if mins(t) < 10 else "10-60 min" if mins(t) <= 60 else "over 60 min"),
+                       "level": _rows(seen, lambda t: t.get("level") or "not named"),
+                       "best_move": _rows(seen, lambda t: "?" if t.get("mfe_r") is None else "under +0.5R" if t["mfe_r"] < 0.5 else "+0.5R to +1R" if t["mfe_r"] < 1 else "+1R to +2R" if t["mfe_r"] < 2 else "+2R or more"),
                        "half": _rows(seen, lambda t: "first half" if seen and int(t["entry_ms"]) < (int(seen[0]["entry_ms"]) + int(seen[-1]["entry_ms"])) / 2 else "second half")}}

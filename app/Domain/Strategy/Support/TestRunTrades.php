@@ -135,7 +135,7 @@ final class TestRunTrades
     }
 
     /** Every setup as stored, oldest first; one an option test could not price has no result. */
-    private static function storedAll(StrategyTestRun $run): array
+    public static function storedAll(StrategyTestRun $run): array
     {
         $list = $run->result['trade_list'] ?? null;
         if (! is_array($list) && $run->status === TestRunStatus::Done) {

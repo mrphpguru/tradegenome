@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Domain\Strategy\Support;
+
+use App\Domain\PublicLab\Support\ExamWindow;
+use App\Domain\Strategy\Models\StrategyTestRun;
+use Carbon\CarbonImmutable;
+
+/**
+ * Why a rule's trades lose and why they win (phase 1 of the plan "From idea to paper", owner 1 Jan 2027: "generating the
+ * Trade Report focused solely on the learning days. Record each trade's entry time, side, level type, and outcome to clarify
+ * the reasons behind wins and losses"). Learning days only, always: the run's trades before today's exam days, even once an
+ * exam was used (split-rule-1). Each trade's level and its best move your way come from the backtest (Sentinel
+ * ir_eval level, bench.priced mfe_r); a run made before they were recorded has neither and says so. Read only, in R.
+ * The same splits as Sentinel's strategies/trade_report.py.
+ */
+final class TradeReport
+{
+    public const MIN_ROW = 5;  // a split row with fewer trades is shown but never called a reason
+
+    /** @return ?array{trades: int, net_r: float, won: ?int, hidden: int, recorded: bool, splits: array<string, list<array>>, list: list<array>, worst: ?array, best: ?array} */
+    public static function of(StrategyTestRun $run): ?array
+    {
+        $all = array_values(array_filter(TestRunTrades::storedAll($run), fn ($t) => isset($t['r'], $t['entry_ms'])));  // every day, then the exam days taken out here
+        $seen = ExamWindow::mask($all);
+        if ($seen === []) {
+            return null;
+        }
+        $at = fn ($t) => CarbonImmutable::createFromTimestampMs((int) $t['entry_ms'])->timezone('Asia/Kolkata');
+        $mins = fn ($t) => isset($t['exit_ms']) ? (int) round(((int) $t['exit_ms'] - (int) $t['entry_ms']) / 60_000) : null;
+        $recorded = count(array_filter($seen, fn ($t) => isset($t['mfe_r']))) > 0;
+        $splits = [
+            'Entry hour (IST)' => self::rows($seen, fn ($t) => $at($t)->format('H').':xx'),
+            'Side' => self::rows($seen, fn ($t) => ucfirst((string) ($t['side'] ?? '?'))),
+            'Level or zone' => $recorded ? self::rows($seen, fn ($t) => self::level($t['level'] ?? null)) : [],
+            'How it ended' => self::rows($seen, fn ($t) => self::ending($t['exit_kind'] ?? null)),
+            'Best move your way before it ended' => $recorded ? self::rows($seen, fn ($t) => self::reach($t['mfe_r'] ?? null)) : [],
+            'Time in the trade' => self::rows($seen, fn ($t) => ($m = $mins($t)) === null ? '?' : ($m < 10 ? 'under 10 min' : ($m <= 30 ? '10–30 min' : ($m <= 60 ? '30–60 min' : 'over 60 min')))),
+            'Weekday' => self::rows($seen, fn ($t) => $at($t)->format('D')),
+        ];
+        $rows = [];
+        foreach ($splits as $name => $list) {
+            foreach ($list as $r) {
+                if ($r['n'] >= self::MIN_ROW) {
+                    $rows[] = ['split' => $name] + $r;
+                }
+            }
+        }
+        usort($rows, fn ($a, $b) => $a['r'] <=> $b['r']);
+        $rs = array_map(fn ($t) => (float) $t['r'], $seen);
+
+        return ['trades' => count($seen), 'net_r' => round(array_sum($rs), 2), 'won' => (int) round(100 * count(array_filter($rs, fn ($r) => $r > 0)) / count($rs)),
+            'hidden' => count($all) - count($seen), 'recorded' => $recorded, 'splits' => array_filter($splits),
+            'worst' => ($rows[0]['r'] ?? 0) < 0 ? $rows[0] : null, 'best' => ($r = end($rows)) && $r['r'] > 0 ? $r : null,
+            'list' => array_map(fn ($t) => ['when' => $at($t)->format('j M Y, H:i'), 'side' => ucfirst((string) ($t['side'] ?? '')), 'level' => $recorded ? self::level($t['level'] ?? null) : null,
+                'ended' => self::ending($t['exit_kind'] ?? null), 'r' => round((float) $t['r'], 2), 'mfe' => isset($t['mfe_r']) ? (float) $t['mfe_r'] : null, 'mins' => $mins($t)], $seen)];
+    }
+
+    /** @return list<array{key: string, n: int, r: float, won: int}> */
+    private static function rows(array $trades, callable $key): array
+    {
+        $g = [];
+        foreach ($trades as $t) {
+            $g[(string) $key($t)][] = (float) $t['r'];
+        }
+        ksort($g, SORT_NATURAL);
+
+        return array_map(fn ($k, $v) => ['key' => (string) $k, 'n' => count($v), 'r' => round(array_sum($v), 2),
+            'won' => (int) round(100 * count(array_filter($v, fn ($r) => $r > 0)) / count($v))], array_keys($g), $g);
+    }
+
+    /** A level's kind, without its price or date: the report groups trades by the kind of level they started at. */
+    public static function level(?string $name): string
+    {
+        if ($name === null || trim($name) === '') {
+            return 'not named';
+        }
+        $n = preg_replace('/\(.*?\)/u', '', $name);  // "(5m)"
+        $n = preg_replace('/\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}/u', '', (string) $n);  // a session's clock times
+        $n = preg_replace('/\s*\b\d[\d.,]*\b(\s*(pts|points))?/u', '', (string) $n);  // a price
+        $n = trim((string) preg_replace('/\s+/u', ' ', (string) $n));
+
+        return $n === '' ? $name : ucfirst($n);
+    }
+
+    public static function ending(?string $kind): string
+    {
+        return ['target' => 'Target hit', 'stop' => 'Stopped', 'open_min' => 'Time limit', 'time' => 'Session end', 'session' => 'Session end',
+            'signal' => 'Exit signal', 'breakeven' => 'Stopped at entry'][$kind ?? ''] ?? ($kind ? ucfirst(str_replace('_', ' ', $kind)) : 'Other');
+    }
+
+    private static function reach(?float $r): string
+    {
+        return $r === null ? '?' : ($r < 0.5 ? 'under +0.5R' : ($r < 1 ? '+0.5R to +1R' : ($r < 2 ? '+1R to +2R' : '+2R or more')));
+    }
+}

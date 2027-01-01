@@ -32,6 +32,7 @@ doc [116](../AiBot/TradeGenomeSentinel/116_BUILDER_AND_SENTINEL.md). Nothing for
 | Versions side by side, each change tested on its own | 26 Dec | 128 |
 | Find a better version (search with a hidden exam) | 26 Dec | 129 |
 | Exam days on a version's page: its exam trades apart from the backtest, with a conclusion (`ExamDays`, `QueueExamDays`, run kind `exam`) | 27 Dec | none, built on his word |
+| Trade report "Why it wins, why it loses" on the rule page, learning days only: entry hour, side, level or zone, how it ended, best move your way, time in trade, weekday, every trade (`TradeReport`, partial `trade-report`; Sentinel records `level` + `mfe_r` per trade) | 1 Jan 2027 | none |
 
 Rule engine version: `config/strategy_stages.json › rule_engine`. It changes when the maths changes; older results then ask for a new test.
 

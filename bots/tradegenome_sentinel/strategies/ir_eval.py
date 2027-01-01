@@ -2257,7 +2257,17 @@ def trade(D: Day) -> dict | None:
         return None
     if not room_check(D, px, stop, target, risk):  # room-1: not enough room to the next level: no trade, the next start may
         return None
-    return _follow(D, {"sg": sg, "tf": tf, "conf_ms": D.t, "entry_ms": t_in, "px": px, "stop": stop, "target": target, "risk": risk, "t_exit": t_exit, "why": exit_why})
+    return _follow(D, {"sg": sg, "tf": tf, "conf_ms": D.t, "entry_ms": t_in, "px": px, "stop": stop, "target": target, "risk": risk, "t_exit": t_exit, "why": exit_why,
+                       **({"level": lv} if (lv := _level_of(D)) else {})})
+
+
+def _level_of(D: Day) -> str | None:
+    """The level or zone the trade's start was at (its level_name), for the trade report (phase 1, owner 1 Jan 2027): the
+    direction step's, else the first step that named one. Read only: no rule decision uses it."""
+    first = D.out.get(D.ir.get("direction_from")) or {}
+    if first.get("level_name"):
+        return str(first["level_name"])
+    return next((str(o["level_name"]) for o in D.out.values() if isinstance(o, dict) and o.get("level_name")), None)
 
 
 def candle_exit_hit(D: Day, p: dict, at: int, sg: int, t_in: int) -> bool:
@@ -2348,7 +2358,8 @@ def _follow(D: Day, p: dict) -> dict:
                     cur = lvl
         t += MIN
     row = {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": None, "conf_ms": p["conf_ms"],
-           "entry": f"{px0:.4f}", "stop": None if stop0 is None else f"{stop0:.4f}", "target": None if target0 is None else f"{target0:.4f}"}
+           "entry": f"{px0:.4f}", "stop": None if stop0 is None else f"{stop0:.4f}", "target": None if target0 is None else f"{target0:.4f}",
+           **({"level": p["level"]} if p.get("level") else {})}
     if out is None and (D.live_last is not None and t_exit > D.live_last or (hold or long) and _STORE is not None and datetime.fromtimestamp((t_exit - 1) / 1000, D.tz).date()
                         > datetime.fromtimestamp(_STORE.last / 1000, D.tz).date()):  # paper: still open; a held one: the data ends first
         return {**row, "exit": None, "exit_kind": None, "status": "open", "net_pts": None, "skipped": False,
