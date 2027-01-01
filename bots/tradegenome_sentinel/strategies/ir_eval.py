@@ -1377,6 +1377,22 @@ def b_level(D: Day, s: dict) -> bool:
 
 
 POI_NAMES = {"order_block": "order block", "fvg": "fair value gap"}
+_POI: dict = {}  # (id(minutes), their span, tf, kind, tz, hours) -> {candle start: zone events}, the newest few
+
+
+def _poi_day(D: Day, kind: str, tf: int) -> dict:
+    """{candle start: (events, of)} of one zone kind over ALL the loaded minutes, worked out once (speed rule): zone_events
+    is causal, so one run over the whole history gives each day the answers a run over that day's own rows gives. A search
+    that tried the level start per day kept every day's rows and zones and ran out of memory (owner's rule, 1 Jan 2027)."""
+    f = D.f
+    k = (id(f), len(f), tf, kind, str(D.tz), D.hours)
+    if k not in _POI:
+        while len(_POI) >= 4:
+            _POI.pop(next(iter(_POI)))
+        mark, n, calc = _lib("zone", {"zone": kind, "tf": _tf_name(tf).lower()})
+        rows = lib_rows(f, min(f), max(f) + MIN, tf, D.tz, D.hours, mark, n, calc) if f else []
+        _POI[k] = {t: (info["events"], info["of"]) for t, _, info in rows if info and info.get("events")}
+    return _POI[k]
 
 
 def _poi_events(D: Day, s: dict, tf: int, rows: list, found: list, want: str) -> dict[int, list]:
@@ -1392,14 +1408,13 @@ def _poi_events(D: Day, s: dict, tf: int, rows: list, found: list, want: str) ->
         if not str(it).startswith("poi:"):
             continue
         kind = it[4:]
-        for t, _, info in _lib_day(D, "zone", {"zone": kind, "tf": _tf_name(tf).lower()}, tf):
-            if not info or not info.get("events"):
+        got = _poi_day(D, kind, tf)
+        for t in starts:
+            if t not in got:
                 continue
             k = bisect.bisect_left(starts, t)
-            if k >= len(starts) or starts[k] != t:
-                continue
-            of = info["of"]
-            for e in info["events"]:
+            evs, of = got[t]
+            for e in evs:
                 z = of["zones"][e["zone"]]
                 if e["kind"] != want or of["times"][z["known"]] + tf * MIN > begin:
                     continue

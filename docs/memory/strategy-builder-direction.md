@@ -111,3 +111,4 @@ expiry time come from trading_calendar per date (23:30 / 23:55); "close options 
 30 Dec 2026: library pieces from video 2 — bald candle (marks/candles), stop `nearer` a level (big breakout candle → range edge), `day_limits.same_side` (re-enter after a stop the same way). SB-4 §7h.
 31 Dec 2026: poi-1 — Level start items poi:order_block / poi:fvg (untouched zones made before the window) + "Only during <session>" on the Level screen; owner builds an Asian-session gold rule by hand with Claude guiding screen by screen (New York 08:30–15:30 high/low = lvl:prev:ny_0830_1530).
 31 Dec 2026 00:20 IST: the POI pills keep their full item names (poi:order_block, poi:fvg); a test checks every pill of the Level screen is a valid item.
+1 Jan 2027: POI zones are worked out once per market history (_poi_day), never per day: per-day zones ran a search out of memory.
