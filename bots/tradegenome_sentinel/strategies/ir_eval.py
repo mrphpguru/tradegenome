@@ -2073,15 +2073,22 @@ def refine_entry(D: Day, p: dict) -> tuple[int, tuple, int] | None:
     tf = TF_MIN[p["wait_tf"]]
     how = p.get("confirm", "close_with")
     t0, end, sg = D.t, D.t + int(p.get("within_min", 15)) * MIN, D.dir
+    # only the few candles of the wait (and the one before, for a shape): a day's cache of small candles, kept for every day
+    # of a test, took 800 MB in a search (1 Jan 2027); a shape here needs only its candle and the one before it
+    near = [(t, c, None) for t in grid(t0 - 3 * tf * MIN, end, tf, D.tz, D.hours) if (c := candle(D.f, t, tf, D.hours)) and candle_kept(D.f, t, tf, D.hours)]
     if how in ("engulfing", "rejection", "strong", "turn"):
-        rows, ev = _side_events(D, tf, how)
+        from bots.tradegenome_sentinel.marks import candles
+        rows, ev = near, {}
+        for w in TURN_SHAPES if how == "turn" else (how,):
+            for e in candles.candle_events([(t, *c) for t, c, _ in near], w):
+                ev.setdefault(near[e["i"]][0], []).append(e)
         hit = lambda t, c, v: any(e["side"] == sg for e in ev.get(t, ()))  # noqa: E731
     elif how in ("choch", "bos"):
         rows = _lib_day(D, "structure_side", {"tf": p["wait_tf"]}, tf)
         kind = "turn" if how == "choch" else "continue"
         hit = lambda t, c, v: bool(v) and any(e["kind"] == kind and e["side"] == sg for e in v["events"])  # noqa: E731
     else:
-        rows = _ema_day(D, tf, 2)[0]
+        rows = near
         hit = lambda t, c, v: (float(c[3]) - float(c[0])) * sg > 0  # noqa: E731
     import bisect
     for t, c, v in rows[bisect.bisect_left(rows, t0 - tf * MIN, key=lambda r: r[0]):]:
