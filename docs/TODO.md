@@ -1993,3 +1993,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - Extras for older runs: `strategies/trade_extras.py` (python -m … <run id>) runs the rule again over the run's days and writes run-<id>-extras.json (level, mfe_r by conf_ms) beside the run; TradeReport fills missing levels from it. Level names are grouped by kind (prices, clock times dropped: TradeReport::level).
       Looked first: publiclab/testruns.py (a new official run reuses the stored bench result, so it cannot refill old trades), TradeReport (extended to read the side file).
       Reasons (loses most / wins most) come only from what is known before the trade (TradeReport::BEFORE: hour, side, level, weekday); how it ended is the result, not a reason.
+    - **LIVE** `297bbe3c` 22:39 IST: pulled, view cache, public-lab + builder restarted; extras written for runs 116 (v1) and 117 (v2).
