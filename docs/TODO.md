@@ -1994,3 +1994,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
       Looked first: publiclab/testruns.py (a new official run reuses the stored bench result, so it cannot refill old trades), TradeReport (extended to read the side file).
       Reasons (loses most / wins most) come only from what is known before the trade (TradeReport::BEFORE: hour, side, level, weekday); how it ended is the result, not a reason.
     - **LIVE** `297bbe3c` 22:39 IST: pulled, view cache, public-lab + builder restarted; extras written for runs 116 (v1) and 117 (v2).
+- 2027-01-01 22:46 IST (builder / YouTube-video thread) Draft 89 (version 84) ON PAPER on xau (owner 22:45 IST "Paper yes"); pass mark: 20+ trades, positive after real costs, profit factor > 1.2 (about 4–5 months). Record v84__xau.json live.
