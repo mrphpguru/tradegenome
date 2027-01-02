@@ -157,6 +157,13 @@ Owner 2 Jan 13:35 IST: "As optiplus I am planning to install Ubuntu. Backup I mo
 
 **Owner 2 Jan 14:13 IST: the OptiPlex's own data is not needed, "no need to copy".** So step 1 below is dropped and everything in that list goes with the install. Checked after that: `ubuntu-26.04.1-desktop-amd64.iso` in `mrphpguru`'s Downloads equals Ubuntu's signed SHA-256; the T40 backup of 2 Jan on `homelapi` and on the T40 HDD are identical (SHA-256). Steps given to him: Rufus, SATA = AHCI, AC Recovery = Power On, erase disk without encryption, name `optiplex`, user `sunanda`.
 
+**No USB stick (owner 2 Jan 14:33 IST): install over the LAN from the T40.** Set up 14:37 IST, temporary:
+- `/srv/netboot/` (on the HDD, about 6.6 GB): `http/ubuntu.iso` (26.04.1 Desktop, SHA-256 equal to Ubuntu's), `tftp/` (signed `bootx64.efi`, `grubx64.efi`, kernel, initrd, `grub/grub.cfg`), `dnsmasq.conf`.
+- Transient units `netboot-dhcp` (dnsmasq proxy: gives no addresses, answers only MAC 54:bf:64:61:cc:d2) and `netboot-http` (port 8899, LAN address only). They end after 2 days or at a T40 restart. So no T40 restart while the install runs.
+- Tested: all boot files over TFTP, the whole file over HTTP, 93 MB/s to the OptiPlex. Not tested: the OptiPlex's own network start (needs F12).
+- OptiPlex BIOS: UEFI Network Stack on, Integrated NIC "Enabled w/PXE", SATA = AHCI, AC Recovery = Power On; F12 → Onboard NIC (IPv4). The installer runs from memory (needs 16 GB), so it can erase the whole disk.
+- Afterwards: `sudo systemctl stop netboot-dhcp netboot-http` and delete `/srv/netboot`.
+
 **Order (one machine at a time; not while the T40 upgrade runs):**
 1. Agent: copy the OptiPlex-only data to the T40 HDD (`git bundle --all`, working folders, database dumps, user files), compare checksums, test-read the dumps. Small, irreplaceable parts also to `homelapi`.
 2. Agent: check the Ubuntu **26.04.1** file against Ubuntu's published SHA-256. (The owner was told 26.04.1 at 12:26 IST; this plan first said 24.04, corrected 2 Jan.) Fits our software by its package list, not yet tested on the machine: PHP 8.5 and MySQL 8.4 are in Ubuntu itself, Valkey replaces Redis, our Pythons (3.13, 3.14, 3.15) come from uv, not from Ubuntu. One limit: the T40 has MySQL 8.0. A live copy T40 → OptiPlex (8.0 → 8.4) is supported by MySQL; the way back needs a dump, and is not a general guarantee, until the T40 is on 8.4 too. So test the way back before the OptiPlex may ever take over.
