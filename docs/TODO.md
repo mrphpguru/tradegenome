@@ -2008,4 +2008,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - [ ] 2027-01-02 14:55 IST (two-machine thread) OptiPlex install without a USB stick: temporary network start on the T40 (doc 71). Do NOT restart the T40 while it runs. After the install: stop `netboot-dhcp` and `netboot-http`, delete `/srv/netboot`. Looked first: `dnsmasq-globetrader` (DNS only, tailnet; left untouched).
 - 2027-01-02 15:15 IST (two-machine thread) OptiPlex: Ubuntu installer runs from the T40's network start; the owner installs. Clean-up also covers the third unit `netboot-tftp`.
 - [x] 2027-01-02 16:25 IST (two-machine thread) OptiPlex runs Ubuntu 26.04.1, the T40 can log in; temporary network start removed from the T40 (units stopped, `/srv/netboot` deleted).
-  - [ ] Set it up (Tailscale, updates, PHP 8.5, MySQL 8.4, Valkey, Python, Node, work copy; no live job): waits for the owner's choice on sudo.
+  - [x] 17:10 IST set up (Tailscale, updates, PHP 8.5, MySQL 8.4, Valkey, Python, Node, work copy; no live job), tests run: doc 71.
+  - [ ] Next: database copy, GitHub key for the OptiPlex, and the plan for sharing work between both machines (paused since 13:31 IST, waits for the owner).
+  - [ ] `tests/Feature/Livewire/Market/OpsPanelsTest.php:88` fails on both machines in a work copy without `.env` (expects 'waiting', gets 'disabled'); not from the OptiPlex.

@@ -81,3 +81,4 @@ The other Python code is cross-platform.
 - 2 Jan 2027: battery changed, ECC pair back in DIMM1 + DIMM2, all BIOS values in doc 71 "Power-off runbook" (SATA = RAID On). One non-ECC Samsung stick works in the T40; two together are not proven; the OptiPlex does not start with the ECC sticks. After any RAM change read dmidecode again on that start.
 - 2 Jan 2027: owner plans Ubuntu on the OptiPlex; plan and order in doc 71 "Ubuntu on the OptiPlex: install plan". Owner 14:13 IST: the OptiPlex's own data is not needed, no copy; he installs 26.04.1 Desktop himself (name `optiplex`, user `sunanda`).
 - 2 Jan 2027 16:21 IST: the OptiPlex runs Ubuntu 26.04.1 (host `OptiPlex`, user `mrphpguru`, LAN 192.168.29.135, key `hub_ed25519`). Windows and its data are gone. State: doc 71.
+- 2 Jan 2027 17:10 IST: OptiPlex set up as a test machine: `ssh optiplex` from the T40, Tailscale 100.98.238.73, passwordless sudo, no live job, no database copy, no `.env`.
