@@ -144,6 +144,25 @@ If the T40's daily data push is rejected because origin moved on (new code was p
 - **Lesson:** after every RAM change read `sudo dmidecode -t memory` again on that start. At 11:42 Ubuntu ran live on one 8 GB stick while everyone believed the ECC pair was back.
 - **Lesson:** the starts of 09:21 and 11:42 ended without a clean shutdown; MySQL ran crash recovery at 09:40 and 12:20 and came back. Power off only with `systemctl poweroff` or one short press of the power button.
 
+## Ubuntu on the OptiPlex: install plan (2 Jan 2027, PLAN ONLY, waits for the owner's yes)
+
+Owner 2 Jan 13:35 IST: "As optiplus I am planning to install Ubuntu. Backup I move to homelapi. So plan how you take care this installation as downlod complete".
+
+**Checked 13:35 to 13:45 IST, read-only:**
+- OptiPlex: one SSD (CT500BX500SSD1, 466 GB, C: and D:), BIOS 1.31.0, UEFI, Windows reports the disk as RAID. Installing Ubuntu erases both C: and D:.
+- `homelapi` has only the T40 backup of 2 Jan (database + files) and 9.8 GB free. None of the OptiPlex's own data was found there (projects, database folders, new top folders looked at; not a full search).
+- Still only on the OptiPlex: 14 unpushed research commits (`exp/gold-trendline`, `exp/gold-upmoves`, `exp/ema5-sell-ema200`), uncommitted files, `globetrader` and `globetrader-modernization` (1 stash), 21.5 GB of MySQL data, files of the Windows users `mrphpguru`, `DELL` and `anush`.
+- T40 has room for it: 149 GB free on the HDD, 163 GB on the SSD.
+- No Ubuntu file in the Downloads folders of either PC.
+
+**Order (one machine at a time; not while the T40 upgrade runs):**
+1. Agent: copy the OptiPlex-only data to the T40 HDD (`git bundle --all`, working folders, database dumps, user files), compare checksums, test-read the dumps. Small, irreplaceable parts also to `homelapi`.
+2. Agent: check the Ubuntu 24.04 file against Ubuntu's published SHA-256. Same release as the T40 will get.
+3. Owner: write it to a USB stick (8 GB or more, erased), give the final yes to erase the OptiPlex.
+4. Owner at the OptiPlex: F2 → SATA Operation = AHCI (Windows no longer starts after this, so only after step 1), AC Recovery = Power On; F12 → USB; erase the whole disk; user `sunanda`, name `optiplex`, OpenSSH on.
+5. Agent over the network: key-only SSH, Tailscale (owner approves the sign-in), updates, time zone, then PHP, Python, MySQL, Redis and the work copy. **No live Sentinel job** until the sharing plan is agreed.
+6. Agent: `ops/live_guard.py` knows the OptiPlex as `desktop-eulmnmo`; add the new name before any Sentinel job can start there.
+
 ## Failover: the T40 is down, run live on the OptiPlex
 
 1. Make sure the T40 is really off or stopped: `sudo .../install.sh stop`, or it is offline in Tailscale. Only one live machine is allowed.
