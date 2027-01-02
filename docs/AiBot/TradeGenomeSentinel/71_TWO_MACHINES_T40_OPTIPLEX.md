@@ -144,6 +144,23 @@ If the T40's daily data push is rejected because origin moved on (new code was p
 - **Lesson:** after every RAM change read `sudo dmidecode -t memory` again on that start. At 11:42 Ubuntu ran live on one 8 GB stick while everyone believed the ECC pair was back.
 - **Lesson:** the starts of 09:21 and 11:42 ended without a clean shutdown; MySQL ran crash recovery at 09:40 and 12:20 and came back. Power off only with `systemctl poweroff` or one short press of the power button.
 
+## Sharing the work: plan of 2 Jan 2027 (PLAN ONLY, waits for the owner's yes)
+
+Owner 17:04 IST: "solve ram crunch we face in t40 … enjoy the power of 2 machine and 32 gb ram all together". Earlier the same day: split by market, main goal the live MCX chart, takeover if one fails, save electricity. For him: https://claude.ai/artifact/XbfZXT5EqmjVJkFE6dPGW7
+
+**Measured 2 Jan 17:05 IST (Saturday, NSE / MCX closed), PSS, 1.85 GB more in swap:** MySQL 1,232 MB; gold 894, crude 815, silver 810, natural gas 773, NIFTY 510 MB; chart-lines 221, strategy-stats 203, alerts 163, public-lab 137, feed-coindcx 117, Redis 111 MB; Claude about 940 MB and desktop about 450 MB (RSS; the T40 boots to `graphical.target` again). CPU since 12:20: each crypto chart about 0.32 to 0.40 core, NIFTY 0.01.
+
+**Split:** T40 = every live job, broker logins, main MySQL, crypto + NIFTY charts (alerts/`auto/run.py` and `auto/gates.py` ask those viewers for status, coach, levels before a trade, so they stay beside it). OptiPlex = MCX charts (natural gas, gold, crude, silver), then BTC / ETH, builder tests, search, nightly slow tests, Claude, a MySQL replica.
+
+**Facts for the build:**
+- MCX minutes reach MySQL 74 s (gold) and 96 s (natural gas) late on average, worst 530 / 986 s (1 Jan). Moving price = the one Fyers socket (`sidecar-fyers/ticks.py`, already carries MCX legs) → Redis → OptiPlex. [Fyers](https://fyers.in/api-docs/v3/getting-started/plans-and-limits/): 100 symbols per user on the data socket, one connection asked for. So never a second Fyers socket.
+- MCX history: front contracts from 31 Jul 2026, about 45,000 to 50,000 minutes each; `contracts/venues/mcx.json` has no markets yet; the chart needs the doc 103 steps for MCX (calendar, contract roll, venue row).
+- MySQL here 8.0.46, binlog ROW on, GTID off; replica there 8.4 (supported direction). Both machines leave over the same IPv4 (checked), LAN 1 ms.
+- `config/app_map.json` knows one `local_host`; a market's host must come from config (memory `feedback-no-hardcoded-hosts`), the T40 stays the one front door.
+- **`ops/live_guard.py` fails open** (Tailscale not answering = "no other machine live") and still lists `desktop-eulmnmo`. It must fail closed and know `optiplex` before any takeover. The OptiPlex never takes over by itself: the owner confirms the T40 is off.
+
+**Order:** 1 T40 relief (desktop off; slow tests, research, Claude move) · 2 replica + price relay · 3 natural gas MCX chart, one full session measured · 4 gold, crude, silver · 5 BTC, ETH · 6 takeover, practised on a weekend with no open trade. The T40's Ubuntu upgrade before step 2 or after step 4.
+
 ## Ubuntu on the OptiPlex: install plan (2 Jan 2027, PLAN ONLY, waits for the owner's yes)
 
 Owner 2 Jan 13:35 IST: "As optiplus I am planning to install Ubuntu. Backup I move to homelapi. So plan how you take care this installation as downlod complete".

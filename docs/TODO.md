@@ -2011,3 +2011,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [x] 17:10 IST set up (Tailscale, updates, PHP 8.5, MySQL 8.4, Valkey, Python, Node, work copy; no live job), tests run: doc 71.
   - [ ] Next: database copy, GitHub key for the OptiPlex, and the plan for sharing work between both machines (paused since 13:31 IST, waits for the owner).
   - [ ] `tests/Feature/Livewire/Market/OpsPanelsTest.php:88` fails on both machines in a work copy without `.env` (expects 'waiting', gets 'disabled'); not from the OptiPlex.
+- [ ] 2027-01-02 17:25 IST (two-machine thread) PLAN ONLY: T40 + OptiPlex share the work (doc 71 "Sharing the work"). Waits for the owner: yes to steps 1 to 3 (end = natural gas MCX chart live on the OptiPlex; replaces the "parked" MCX chart line of 28 Dec once he says yes), OptiPlex always on, a UPS. Looked first: doc 96 §7, doc 103, `live_guard.py`, `ticks.py`, `app_map.json`.
+  - [ ] Found: `ops/live_guard.py` fails open when Tailscale does not answer; harmless with one live machine, must be fixed before a takeover exists.
