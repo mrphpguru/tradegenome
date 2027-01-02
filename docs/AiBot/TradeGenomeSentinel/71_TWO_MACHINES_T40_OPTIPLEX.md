@@ -160,9 +160,9 @@ Owner 2 Jan 13:35 IST: "As optiplus I am planning to install Ubuntu. Backup I mo
 **No USB stick (owner 2 Jan 14:33 IST): install over the LAN from the T40.** Set up 14:37 IST, temporary:
 - `/srv/netboot/` (on the HDD, about 6.6 GB): `http/ubuntu.iso` (26.04.1 Desktop, SHA-256 equal to Ubuntu's), `tftp/` (signed `bootx64.efi`, `grubx64.efi`, kernel, initrd, `grub/grub.cfg`), `dnsmasq.conf`.
 - Transient units `netboot-dhcp` (dnsmasq proxy: gives no addresses, answers only MAC 54:bf:64:61:cc:d2) and `netboot-http` (port 8899, LAN address only). They end after 2 days or at a T40 restart. So no T40 restart while the install runs.
-- Tested: all boot files over TFTP, the whole file over HTTP, 93 MB/s to the OptiPlex. Not tested: the OptiPlex's own network start (needs F12).
+- **Worked 2 Jan 15:06 IST:** the installer started on the OptiPlex. Lesson: this Dell hands shim its boot entry's name as the next file (`Onboard…`, with bytes dnsmasq's TFTP could not match), so the start fell back to the hardware scan. Fix: a third unit `netboot-tftp` (`/srv/netboot/tftp_server.py`) answers any such name with `grubx64.efi`; dnsmasq's own TFTP is off.
 - OptiPlex BIOS: UEFI Network Stack on, Integrated NIC "Enabled w/PXE", SATA = AHCI, AC Recovery = Power On; F12 → Onboard NIC (IPv4). The installer runs from memory (needs 16 GB), so it can erase the whole disk.
-- Afterwards: `sudo systemctl stop netboot-dhcp netboot-http` and delete `/srv/netboot`.
+- Afterwards: `sudo systemctl stop netboot-dhcp netboot-http netboot-tftp` and delete `/srv/netboot`.
 
 **Order (one machine at a time; not while the T40 upgrade runs):**
 1. Agent: copy the OptiPlex-only data to the T40 HDD (`git bundle --all`, working folders, database dumps, user files), compare checksums, test-read the dumps. Small, irreplaceable parts also to `homelapi`.
