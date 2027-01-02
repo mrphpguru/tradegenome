@@ -25,7 +25,7 @@ Started 2026-11-11. This doc covers the whole TradeGenome stack, not just Sentin
 ### A. T40 hardware
 - [x] Fix the display (DP-to-VGA adapter)
 - [x] Check memory: the full Dell memory test passed, and both 8 GB sticks are in
-- [ ] Fit a new CR2032 coin battery (the clock resets on every unplug) *(owner)*
+- [x] Fit a new CR2032 coin battery: done 2 Jan 2027 *(owner)*
 - [x] Memory: 2 × SK hynix HMA81GU7DJR8N-XN 8 GB ECC UDIMM, a matched pair at 2666. ECC is active (ie31200_edac). The feed watch alerts on any new corrected or uncorrected error (0/0 since boot on 11 Nov)
 - [ ] **DIMM2: keep using it, replace it only if it gets worse** *(owner decision, 11 Nov)*. BIOS → Dell Reliable Memory Technology Events shows DIMM1 = 0 and **DIMM2 = 7 defects** (seen 11 Nov). The BIOS blocks those spots at every start, so all 16 GB can be used and Linux counts 0 errors. The boot message "needs to be replaced" stays, because the count is stored on the stick; the BIOS is set to continue past it. **Replace DIMM2 if:**
   - (a) Telegram sends "MEMORY ERROR on the T40" (the feed watch reports any new ECC error, corrected or not), or
@@ -137,6 +137,12 @@ If the T40's daily data push is rejected because origin moved on (new code was p
 **RAM test rule:** do not start Ubuntu on untested or non-ECC sticks; MySQL would write through them. Use F12 → Diagnostics.
 **BIOS clock is UTC** (IST minus 5:30), because Ubuntu keeps the hardware clock in UTC.
 **BIOS settings to photograph and restore:** boot mode UEFI with "ubuntu" first, Secure Boot off, SATA mode, AC Recovery = Power On, Warnings and Errors = Continue on Warnings and Errors.
+
+**Done 2 Jan 2027 (08:22 to 12:19 IST):** new CR2032 fitted; the clock holds.
+- **BIOS values (owner's photos, 1.6.0):** UEFI, "ubuntu" first then the ST1000DM010 disk, Legacy Option ROMs off; **SATA Operation = RAID On** (confirmed from Ubuntu with `lspci`); Secure Boot off (Deployed Mode); Warnings and Errors = Continue on Warnings and Errors; keyboard error detection on; clock in UTC. AC Recovery was "Last Power State"; selected as Power On after the battery change (not re-read since).
+- **RAM:** the T40 starts Ubuntu with one Samsung 8 GB non-ECC stick, and the owner reports that all Dell diagnostics passed on it. Two non-ECC sticks together are not proven. The OptiPlex did not start with the ECC sticks. The ECC pair is back in DIMM1 + DIMM2 (dmidecode 12:28 IST), ECC errors 0 / 0.
+- **Lesson:** after every RAM change read `sudo dmidecode -t memory` again on that start. At 11:42 Ubuntu ran live on one 8 GB stick while everyone believed the ECC pair was back.
+- **Lesson:** the starts of 09:21 and 11:42 ended without a clean shutdown; MySQL ran crash recovery at 09:40 and 12:20 and came back. Power off only with `systemctl poweroff` or one short press of the power button.
 
 ## Failover: the T40 is down, run live on the OptiPlex
 
