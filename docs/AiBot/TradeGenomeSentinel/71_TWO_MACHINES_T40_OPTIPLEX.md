@@ -159,6 +159,8 @@ Owner 17:04 IST: "solve ram crunch we face in t40 … enjoy the power of 2 machi
 - `config/app_map.json` knows one `local_host`; a market's host must come from config (memory `feedback-no-hardcoded-hosts`), the T40 stays the one front door.
 - **`ops/live_guard.py` fails open** (Tailscale not answering = "no other machine live") and still lists `desktop-eulmnmo`. It must fail closed and know `optiplex` before any takeover. The OptiPlex never takes over by itself: the owner confirms the T40 is off.
 
+**Data (owner 17:22 IST: "Data is importent I do not want any gap"), proposed to him 17:30 IST:** the T40 is the one collector and the one writer; the OptiPlex's MySQL is a read-only replica and also records CoinDCX prices itself; a nightly compare of both databases, gaps refilled, a message if something was missing. T40 down about 2 to 3 min on LAN and Tailscale → the OptiPlex starts **collecting by itself**; **trading only after his confirmation**. Binlog is kept 30 days, so a stopped OptiPlex catches up. Before the T40 takes over again it copies back what it missed (MySQL 8.4 → 8.0 replication is not generally supported, so this needs our own table copy, or 8.4 on the T40). Cannot be refilled: option chain snapshots (told to him); a UPS is the only cure for a power cut.
+
 **Order:** 1 T40 relief (desktop off; slow tests, research, Claude move) · 2 replica + price relay · 3 natural gas MCX chart, one full session measured · 4 gold, crude, silver · 5 BTC, ETH · 6 takeover, practised on a weekend with no open trade. The T40's Ubuntu upgrade before step 2 or after step 4.
 
 ## Ubuntu on the OptiPlex: install plan (2 Jan 2027, PLAN ONLY, waits for the owner's yes)
