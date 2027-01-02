@@ -157,7 +157,7 @@ Owner 2 Jan 13:35 IST: "As optiplus I am planning to install Ubuntu. Backup I mo
 
 **Order (one machine at a time; not while the T40 upgrade runs):**
 1. Agent: copy the OptiPlex-only data to the T40 HDD (`git bundle --all`, working folders, database dumps, user files), compare checksums, test-read the dumps. Small, irreplaceable parts also to `homelapi`.
-2. Agent: check the Ubuntu 24.04 file against Ubuntu's published SHA-256. Same release as the T40 will get.
+2. Agent: check the Ubuntu **26.04.1** file against Ubuntu's published SHA-256. (The owner was told 26.04.1 at 12:26 IST; this plan first said 24.04, corrected 2 Jan.) Fits our software by its package list, not yet tested on the machine: PHP 8.5 and MySQL 8.4 are in Ubuntu itself, Valkey replaces Redis, our Pythons (3.13, 3.14, 3.15) come from uv, not from Ubuntu. One limit: the T40 has MySQL 8.0. A live copy T40 → OptiPlex (8.0 → 8.4) is supported by MySQL; the way back needs a dump, and is not a general guarantee, until the T40 is on 8.4 too. So test the way back before the OptiPlex may ever take over.
 3. Owner: write it to a USB stick (8 GB or more, erased), give the final yes to erase the OptiPlex.
 4. Owner at the OptiPlex: F2 → SATA Operation = AHCI (Windows no longer starts after this, so only after step 1), AC Recovery = Power On; F12 → USB; erase the whole disk; user `sunanda`, name `optiplex`, OpenSSH on.
 5. Agent over the network: key-only SSH, Tailscale (owner approves the sign-in), updates, time zone, then PHP, Python, MySQL, Redis and the work copy. **No live Sentinel job** until the sharing plan is agreed.
